@@ -61,27 +61,31 @@ and control a Wayland/Hyprland desktop.
   static `native_capture_scale(monitor)`. `UnmappedPointError`.
   **All coordinate arithmetic in the project happens here and nowhere else.**
 
+## Architecture (locked 2026-09-05 — read carefully)
+
+**This project NEVER uses the OpenAI API, API keys, or API billing.** GPT-6 Astra is reached
+exclusively through the **Codex CLI authenticated with "Sign in with ChatGPT"** (subscription
+allowance). Our deliverable is a **local MCP server** (stdio) that Codex launches; Astra calls
+our tools; we return text, structured state and **screenshots as MCP image content blocks**.
+
+    GPT-6 Astra -> Codex (ChatGPT OAuth) -> MCP stdio -> astra-linux-agent
+                                                     -> policy engine -> capability router
+                                                     -> Hyprland IPC / Wayland input / grim / tools
+
+Verified live on codex-cli 0.153.4 with gpt-6-astra: MCP image-only, text+image, and
+image+structuredContent results are all SEEN by the model; a screenshot -> click -> screenshot
+loop succeeds; `view_image` on a saved PNG works as a fallback. Non-interactive `codex exec`
+needs `--approve-for-me` (approval_policy is forced to `never`); interactive Codex honours
+`[mcp_servers.<name>] default_tools_approval_mode = "auto"|"prompt"|"writes"|"approve"`.
+Codex advertises MCP elicitation support (`elicitation/create`), which is how our policy
+engine's CONFIRM decisions reach the human.
+
+Never write code that calls api.openai.com or reads OPENAI_API_KEY.
+
 ## Verified environment facts (measured, do not re-assume)
 
 - Target: Hyprland **0.56.2**, Omarchy 4.0.1 (Arch), Python 3.14, Wayland.
-- OpenAI model id **`gpt-6-astra`** exists and is served by the Responses API.
-- The computer tool is declared as exactly **`{"type": "computer"}`** — it takes
-  **no** `display_width`, `display_height` or `environment` parameters.
-  `computer_use_preview` is **rejected** for this model.
-- A `computer_call` item carries **exactly one of** `action` (single, legacy) or
-  `actions` (a batched array). Action `type` enum, verified against the live API:
-  `screenshot`, `click`, `double_click`, `scroll`, `type`, `wait`, `keypress`,
-  `drag`, `move`.
-  Required fields, verified: `click` -> `button` (+ `x`,`y`); `double_click` -> `x`,`y`;
-  `scroll` -> `x`,`y` (+ `scroll_x`,`scroll_y`); `type` -> `text`;
-  `keypress` -> `keys` (array); `drag` -> `path`; `move` -> `x`,`y`;
-  `wait` and `screenshot` take no required fields.
-- Results are returned as an input item:
-  `{"type":"computer_call_output","call_id":<id>,"output":{"type":"input_image",
-  "image_url":"data:image/png;base64,<b64>","detail":"original"}}`.
-  `acknowledged_safety_checks: [{id, code, message}]` is accepted on that item
-  (ids must match `[A-Za-z0-9_-]+`).
-- Continuation uses `previous_response_id`.
+- Model: `gpt-6-astra`, reached ONLY through ChatGPT-authenticated Codex (see Architecture).
 - Capture: `grim` takes `-o <output>`, `-g "<x>,<y> <w>x<h>"` in **logical**
   coordinates, `-s <scale>` (image px per logical unit), `-t png|jpeg`,
   `-l <0-9>`, `-c` (cursor), `-T <foreign-toplevel-id>`.
