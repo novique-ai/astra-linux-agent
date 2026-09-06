@@ -72,7 +72,42 @@ def _process_running(name: str) -> bool:
     return False
 
 
+def ensure_wayland_env() -> dict[str, str]:
+    """Fill in XDG_RUNTIME_DIR / WAYLAND_DISPLAY / HYPRLAND_INSTANCE_SIGNATURE when absent.
+
+    MCP hosts (Codex included) start servers with a scrubbed environment, so we
+    must be able to find the session ourselves: the runtime dir is
+    ``/run/user/<uid>``, the Wayland socket is the newest ``wayland-*`` socket in
+    it, and the Hyprland signature comes from ``hypr/<sig>/`` with a live lock.
+    Returns what was set (for logging)."""
+    added: dict[str, str] = {}
+    rt = os.environ.get("XDG_RUNTIME_DIR")
+    if not rt:
+        cand = Path(f"/run/user/{os.getuid()}")
+        if cand.is_dir():
+            rt = str(cand)
+            os.environ["XDG_RUNTIME_DIR"] = rt
+            added["XDG_RUNTIME_DIR"] = rt
+    if rt and not os.environ.get("WAYLAND_DISPLAY"):
+        socks = sorted(
+            (p for p in Path(rt).glob("wayland-*") if p.is_socket() and not p.name.endswith(".lock")),
+            key=lambda p: p.stat().st_mtime,
+        )
+        if socks:
+            os.environ["WAYLAND_DISPLAY"] = socks[-1].name
+            added["WAYLAND_DISPLAY"] = socks[-1].name
+    if rt and not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        with contextlib.suppress(Exception):
+            from ..desktop.hyprland.ipc import discover_signature
+
+            sig = discover_signature(Path(rt))
+            os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = sig
+            added["HYPRLAND_INSTANCE_SIGNATURE"] = sig
+    return added
+
+
 def detect_compositor() -> str:
+    ensure_wayland_env()
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         return "hyprland"
     rt = os.environ.get("XDG_RUNTIME_DIR", "")
@@ -150,6 +185,9 @@ async def ensure_headless(cfg: AgentConfig, backend: CompositorBackend, notes: l
 
 async def build_stack(cfg: AgentConfig, *, confirmation: Any | None = None, want_browser: bool | None = None) -> AgentStack:
     notes: list[str] = []
+    added = ensure_wayland_env()
+    if added:
+        notes.append("discovered session env: " + ", ".join(f"{k}={v}" for k, v in added.items()))
     backend = make_backend(cfg)
     capture = GrimCapture(cfg.capture.binary, png_compression=cfg.capture.png_compression)
     headless = await ensure_headless(cfg, backend, notes)

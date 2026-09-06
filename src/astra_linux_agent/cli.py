@@ -58,7 +58,7 @@ def cmd_mcp(args: argparse.Namespace) -> int:
                 version=__version__,
                 instructions=INSTRUCTIONS.format(stage=cfg.stage),
                 include_structured_content=cfg.codex.include_structured_content,
-                tool_timeout=cfg.runtime.tool_timeout_s,
+                call_timeout=cfg.runtime.tool_timeout_s,
             )
         finally:
             await stack.aclose()
@@ -76,8 +76,9 @@ do not retry them via another route (typing a shell command into a terminal is j
 
 # ----------------------------------------------------------------------------- doctor
 def cmd_doctor(args: argparse.Namespace) -> int:
-    from .runtime.bootstrap import detect_compositor
+    from .runtime.bootstrap import detect_compositor, ensure_wayland_env
 
+    ensure_wayland_env()
     ok = True
 
     def row(good: bool | None, label: str, detail: str = "") -> None:
