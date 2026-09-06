@@ -22,7 +22,7 @@ from __future__ import annotations
 import contextlib
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..config import RuntimeConfig
@@ -118,7 +118,7 @@ class CapabilityRouter:
 
     # ------------------------------------------------------------------ observation
     async def observe(self, opts: ObserveOptions | None = None) -> DesktopObservation:
-        obs = await self.observer.observe(opts or ObserveOptions(**{**self.default_observe.__dict__, "include_frame": False}))
+        obs = await self.observer.observe(opts or replace(self.default_observe, include_frame=False))
         self._detect_human_activity(obs)
         self.last_observation = obs
         return obs
@@ -127,7 +127,7 @@ class CapabilityRouter:
         """Capture pixels + state; the frame becomes the coordinate reference."""
         o = opts or self.default_observe
         if not o.include_frame:
-            o = ObserveOptions(**{**o.__dict__, "include_frame": True})
+            o = replace(o, include_frame=True)
         v = await self.policy.authorize(Intent("capture.screenshot", Lane.CAPTURE, o.monitor or o.window, {"target": o.target}))
         if v.decision is not Decision.ALLOW:
             raise RouterError(v.explanation)
@@ -183,7 +183,7 @@ class CapabilityRouter:
         )
         verdict = await self.policy.authorize(intent)
         if verdict.decision is not Decision.ALLOW:
-            return ActionOutcome(kind.value, False, verdict.explanation, denied=True, verdict=verdict)
+            return self._denied(kind, verdict)
         async with self._browser_lock_if_needed(window):
             if kind is ActionKind.CLICK:
                 tgt = await self.input.click(p, button=button, count=count)
@@ -233,7 +233,7 @@ class CapabilityRouter:
             intent = infer_from_typed_text(pending, app_id, title, terminal_app_ids=self.terminal_app_ids).with_details(typed_now=len(text))
             verdict = await self.policy.authorize(intent)
             if verdict.decision is not Decision.ALLOW:
-                return ActionOutcome(kind.value, False, verdict.explanation, denied=True, verdict=verdict)
+                return self._denied(kind, verdict)
             await self.input.type_text(text)
             self._pending_text[handle] = "" if ("\n" in text or "\r" in text) else pending
             await self._settle()
@@ -243,7 +243,7 @@ class CapabilityRouter:
             intent = infer_from_keypress(keys, app_id, title, pending_text=pending, terminal_app_ids=self.terminal_app_ids)
             verdict = await self.policy.authorize(intent)
             if verdict.decision is not Decision.ALLOW:
-                return ActionOutcome(kind.value, False, verdict.explanation, denied=True, verdict=verdict)
+                return self._denied(kind, verdict)
             await self.input.key_combo(keys)
             low = {k.lower() for k in keys}
             if low & (_SUBMIT_KEYS | _CANCEL_KEYS):
@@ -251,6 +251,10 @@ class CapabilityRouter:
             await self._settle()
             return ActionOutcome(kind.value, True, f"pressed {'+'.join(keys)} in {app_id or 'the focused window'} [{handle}]", verdict=verdict)
         return ActionOutcome(kind.value, False, f"not a keyboard action: {kind.value}", denied=True)
+
+    def _denied(self, kind: ActionKind, verdict: PolicyVerdict) -> ActionOutcome:
+        stopped = self.policy.killswitch.is_engaged or self.policy.human_takeover.is_engaged
+        return ActionOutcome(kind.value, False, verdict.explanation, denied=True, stopped=stopped, verdict=verdict)
 
     async def wait(self, seconds: float) -> ActionOutcome:
         t0 = time.monotonic()
