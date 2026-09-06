@@ -12,6 +12,7 @@ from __future__ import annotations
 import dataclasses
 import os
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
 from typing import Any, Literal, get_args, get_origin
@@ -216,8 +217,8 @@ def _resolve_type(cls: type, name: str) -> Any:
     return t
 
 
-def load_config(path: Path | None = None, *, env: dict[str, str] | None = None) -> AgentConfig:
-    env = os.environ if env is None else env
+def load_config(path: Path | None = None, *, env: Mapping[str, str] | None = None) -> AgentConfig:
+    environ: Mapping[str, str] = os.environ if env is None else env
     p = path or default_config_path()
     data: dict[str, Any] = {}
     if p.exists():
@@ -227,9 +228,9 @@ def load_config(path: Path | None = None, *, env: dict[str, str] | None = None) 
             raise ConfigError(f"{p}: {e}") from e
     cfg = _coerce(AgentConfig, data, "config") if data else AgentConfig()
     # Environment overrides for the handful of values people set ad hoc.
-    if v := env.get("ASTRA_STAGE"):
+    if v := environ.get("ASTRA_STAGE"):
         cfg.stage = v
-    if v := env.get("ASTRA_MONITOR"):
+    if v := environ.get("ASTRA_MONITOR"):
         cfg.display.monitor = v
     problems = cfg.validate()
     if problems:

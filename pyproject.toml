@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "astra-linux-agent"
 version = "0.1.0"
-description = "Linux-native computer-use host for OpenAI Astra with Wayland/Hyprland integration, semantic desktop tools, and cross-tool policy enforcement."
+description = "Linux computer-use capability layer for GPT-6 Astra via ChatGPT-authenticated Codex (MCP): Wayland/Hyprland eyes and hands, semantic desktop tools, cross-tool policy enforcement."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
@@ -23,8 +23,8 @@ classifiers = [
   "Topic :: Desktop Environment",
 ]
 
-# Deliberately minimal. The Wayland client, Hyprland IPC and CDP client are
-# implemented in-tree with no third-party runtime dependency (see ADR-0007).
+# Deliberately minimal. The Wayland client, Hyprland IPC, MCP server and CDP client
+# are implemented in-tree; httpx is used only by the browser lane (see ADR-0007).
 dependencies = [
   "httpx>=0.27,<0.29",
   "tomli>=2.0; python_version < '3.11'",
@@ -70,7 +70,7 @@ disallow_untyped_defs = false
 testpaths = ["tests"]
 markers = [
   "live_desktop: requires a running Wayland/Hyprland session",
-  "live_api: requires OpenAI API credentials and billable calls",
   "live_browser: requires a Chromium-family browser binary",
+  "live_codex: requires a ChatGPT-authenticated Codex CLI (consumes subscription allowance)",
 ]
-addopts = "-m 'not live_desktop and not live_api and not live_browser'"
+addopts = "-m 'not live_desktop and not live_browser and not live_codex'"
