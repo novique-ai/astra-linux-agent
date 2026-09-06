@@ -1,0 +1,28 @@
+{
+  "id": "resp_plural",
+  "status": "in_progress",
+  "output": [
+    {
+      "type": "computer_call",
+      "call_id": "computer_2",
+      "actions": [
+        {"type": "screenshot"},
+        {"type": "double_click", "x": 10, "y": 20},
+        {"type": "move", "x": 30, "y": 40},
+        {"type": "scroll", "x": 50, "y": 60, "scroll_x": -12, "scroll_y": 240},
+        {"type": "drag", "path": [{"x": 1, "y": 2}, {"x": 3, "y": 4}]},
+        {"type": "drag", "path": [[5, 6], [7, 8]]},
+        {"type": "type", "text": "hello"},
+        {"type": "keypress", "keys": ["CTRL", "L"]},
+        {"type": "wait"},
+        {"type": "wait", "duration": 250},
+        {"type": "future_action", "value": 42}
+      ]
+    },
+    {
+      "type": "message",
+      "content": [{"type": "output_text", "text": "Second message."}]
+    }
+  ],
+  "usage": {"input_tokens": 20, "output_tokens": 10, "total_tokens": 30}
+}

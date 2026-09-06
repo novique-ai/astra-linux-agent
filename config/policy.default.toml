@@ -1,0 +1,217 @@
+[policy]
+workspace_roots = []
+allowed_apps = ["firefox", "chromium", "google-chrome", "org.mozilla.firefox"]
+
+[[rules]]
+id = "credential-path"
+lane = "*"
+action = "*"
+resource_glob = "@credential"
+level = "PRIVILEGED"
+decision = "DENY"
+never_grantable = true
+reason = "credential and secret-bearing paths are protected"
+
+[[rules]]
+id = "shell.disk-utility"
+lane = "shell"
+action = "shell.run"
+command_names = ["dd", "mkfs*", "fdisk", "parted", "wipefs", "shred"]
+level = "PRIVILEGED"
+decision = "DENY"
+never_grantable = true
+reason = "raw disk and destructive storage utilities are prohibited"
+
+[[rules]]
+id = "shell.auth-firewall"
+lane = "shell"
+action = "shell.run"
+command_names = ["iptables", "nft", "ufw", "passwd", "chpasswd", "usermod", "visudo", "su"]
+level = "PRIVILEGED"
+decision = "DENY"
+never_grantable = true
+reason = "authentication, account, and firewall mutation is prohibited"
+
+[[rules]]
+id = "shell.rm-recursive-outside-workspace"
+lane = "shell"
+action = "shell.run"
+command_names = ["rm"]
+argv_regex = "(?:^|\\s)-(?:[A-Za-z]*r[A-Za-z]*|-[^\\s]*recursive)(?:\\s|$)"
+resource_glob = "@outside_workspace"
+level = "PRIVILEGED"
+decision = "DENY"
+never_grantable = true
+reason = "recursive removal outside configured workspace roots is prohibited"
+
+[[rules]]
+id = "shell.privileged-prefix"
+lane = "shell"
+action = "shell.run"
+argv_regex = "^(?:[A-Za-z_][A-Za-z0-9_]*=[^ ]+\\s+)*(?:[^ ]*/)?(?:sudo|doas|pkexec)(?:\\s|$)"
+level = "PRIVILEGED"
+decision = "DENY"
+reason = "privilege escalation is prohibited"
+
+[[rules]]
+id = "shell.package-manager"
+lane = "shell"
+action = "shell.run"
+command_names = ["pacman", "apt", "apt-get", "dnf", "yum", "zypper", "brew"]
+level = "PRIVILEGED"
+decision = "DENY"
+reason = "package manager changes require a separately governed path"
+
+[[rules]]
+id = "shell.pip-system-install"
+lane = "shell"
+action = "shell.run"
+command_names = ["pip", "pip3"]
+argv_regex = "(?:^|\\s)install(?:\\s|$).*?(?:^|\\s)--system(?:\\s|$)"
+level = "PRIVILEGED"
+decision = "DENY"
+reason = "system Python package installation is prohibited"
+
+[[rules]]
+id = "shell.git-push"
+lane = "shell"
+action = "shell.run"
+command_names = ["git"]
+argv_regex = "(?:^|\\s)push(?:\\s|$)"
+level = "CONSEQUENTIAL"
+decision = "CONFIRM"
+reason = "publishing git changes requires confirmation"
+
+[[rules]]
+id = "shell.gh-write"
+lane = "shell"
+action = "shell.run"
+command_names = ["gh"]
+argv_regex = "(?:^|\\s)(?:pr\\s+(?:create|merge)|repo\\s+(?:create|delete)|release)(?:\\s|$)"
+level = "CONSEQUENTIAL"
+decision = "CONFIRM"
+reason = "GitHub mutation requires confirmation"
+
+[[rules]]
+id = "shell.http-write"
+lane = "shell"
+action = "shell.run"
+command_names = ["curl", "wget"]
+argv_regex = "(?:^|\\s)(?:-d|--data(?:-[^ ]+)?|-X\\s*(?:POST|PUT|DELETE)|--method(?:=|\\s)(?:POST|PUT|DELETE))(?:\\s|=|$)"
+level = "CONSEQUENTIAL"
+decision = "CONFIRM"
+reason = "an outbound mutating HTTP request requires confirmation"
+
+[[rules]]
+id = "shell.mail"
+lane = "shell"
+action = "shell.run"
+command_names = ["mail", "mailx", "sendmail"]
+level = "CONSEQUENTIAL"
+decision = "CONFIRM"
+reason = "sending mail requires confirmation"
+
+[[rules]]
+id = "shell.systemctl-mutate"
+lane = "shell"
+action = "shell.run"
+command_names = ["systemctl"]
+argv_regex = "(?:^|\\s)(?:start|stop|enable|disable|restart)(?:\\s|$)"
+level = "CONSEQUENTIAL"
+decision = "CONFIRM"
+reason = "changing service state requires confirmation"
+
+[[rules]]
+id = "shell.container-mutate"
+lane = "shell"
+action = "shell.run"
+command_names = ["podman", "docker"]
+argv_regex = "(?:^|\\s)(?:rm|rmi|prune|push)(?:\\s|$)"
+level = "CONSEQUENTIAL"
+decision = "CONFIRM"
+reason = "destructive or publishing container operations require confirmation"
+
+[[rules]]
+id = "filesystem.write-inside-workspace"
+lane = "filesystem"
+action = "*.write"
+resource_glob = "@inside_workspace"
+level = "LOCAL"
+decision = "CONFIRM"
+reason = "writing inside a configured workspace requires confirmation"
+
+[[rules]]
+id = "filesystem.write-outside-workspace"
+lane = "filesystem"
+action = "*.write"
+resource_glob = "@outside_workspace"
+level = "PRIVILEGED"
+decision = "DENY"
+reason = "writing outside configured workspace roots is prohibited"
+
+[[rules]]
+id = "observe-read"
+lane = "*"
+action = "*.read"
+level = "OBSERVE"
+decision = "ALLOW"
+reason = "read-only observation is allowed"
+
+[[rules]]
+id = "observe"
+lane = "*"
+action = "*.observe"
+level = "OBSERVE"
+decision = "ALLOW"
+reason = "observation is allowed"
+
+[[rules]]
+id = "capture.screenshot"
+lane = "capture"
+action = "capture.screenshot"
+level = "LOW"
+decision = "ALLOW"
+reason = "screenshots are low-consequence local observation"
+
+[[rules]]
+id = "desktop-low-risk"
+lane = "*"
+action = "desktop.*"
+argv_regex = "^(?:focus(?:_window)?|switch_workspace|scroll|move|screenshot)$"
+level = "LOW"
+decision = "ALLOW"
+reason = "non-mutating desktop navigation is allowed"
+
+[[rules]]
+id = "input-low-risk"
+lane = "input"
+action = "input.*"
+argv_regex = "^(?:scroll|move|keypress)$"
+level = "LOW"
+decision = "ALLOW"
+reason = "non-text input is low consequence"
+
+[[rules]]
+id = "desktop.launch-allowlisted"
+lane = "desktop"
+action = "desktop.launch"
+resource_glob = "@allowed_app"
+level = "LOW"
+decision = "ALLOW"
+reason = "launching an allowlisted application is allowed"
+
+[[rules]]
+id = "shell.unknown"
+lane = "shell"
+action = "shell.run"
+level = "LOCAL"
+decision = "CONFIRM"
+reason = "unknown shell commands are never silently allowed"
+
+[[rules]]
+id = "default"
+lane = "*"
+action = "*"
+level = "CONSEQUENTIAL"
+decision = "CONFIRM"
+reason = "unclassified operations require confirmation"

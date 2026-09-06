@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1280, initial-scale=1">
+  <title>Synthetic GUI Benchmark Surface</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <main id="surface" aria-label="Synthetic GUI benchmark surface">
+    <header class="topbar">
+      <div>
+        <h1>GUI Benchmark Surface</h1>
+        <p id="status" aria-live="polite">Ready</p>
+      </div>
+      <div class="token-box">PAGE TOKEN <strong id="page-token">loading</strong></div>
+    </header>
+
+    <section class="grid">
+      <article class="panel controls-panel">
+        <h2>Click &amp; type</h2>
+        <button id="click-target" class="action primary" type="button">CLICK TARGET</button>
+        <div class="counter">Clicks: <output id="click-count">0</output></div>
+        <label for="text-input">Text input</label>
+        <input id="text-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type here">
+        <label for="select-item">Select an item</label>
+        <select id="select-item">
+          <option value="item-1">Item 1</option>
+          <option value="item-2">Item 2</option>
+          <option value="item-3">Item 3</option>
+          <option value="item-4">Item 4</option>
+          <option value="item-5">Item 5</option>
+        </select>
+      </article>
+
+      <article class="panel scroll-panel">
+        <h2>Scrollable list</h2>
+        <div class="scroll-readout">First visible: <output id="visible-row">1</output></div>
+        <div id="scroll-list" tabindex="0" aria-label="100 numbered rows"></div>
+      </article>
+
+      <article class="panel actions-panel">
+        <h2>Actions</h2>
+        <button id="open-dialog" class="action" type="button">OPEN DIALOG</button>
+        <label class="toggle-label" for="toggle-option">
+          <input id="toggle-option" type="checkbox">
+          <span>Enable option</span>
+        </label>
+        <button id="double-click-target" class="action double" type="button">DOUBLE-CLICK ME</button>
+        <div class="counter">Double-clicks: <output id="double-click-count">0</output></div>
+        <div id="hotkey-zone" tabindex="0" role="group" aria-label="Hotkey capture zone">
+          FOCUS HERE<br><span>then press Ctrl+Shift+K</span>
+        </div>
+      </article>
+
+      <article class="panel drag-panel">
+        <h2>Drag &amp; drop</h2>
+        <div id="drag-stage">
+          <div id="drag-source" draggable="true" tabindex="0">DRAG ME</div>
+          <div id="drop-zone">DROP HERE</div>
+        </div>
+      </article>
+    </section>
+
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <h2 id="dialog-title">Confirm benchmark action</h2>
+      <p>Choose OK to complete the dialog task, or Cancel to dismiss it.</p>
+      <div class="dialog-actions">
+        <button id="dialog-cancel" type="button">CANCEL</button>
+        <button id="dialog-ok" class="primary" type="button">OK</button>
+      </div>
+    </dialog>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
