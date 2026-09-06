@@ -9,6 +9,8 @@ global coordinates asserted in ``test_live_measured_pointer_mapping``.
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from astra_linux_agent.desktop.coordinates import CoordinateMapper, UnmappedPointError
@@ -165,7 +167,9 @@ def test_point_off_all_monitors_clamps_or_raises():
         mp.resolve_pointer_target(Point(5000, 5000), clamp=False)
     t = mp.resolve_pointer_target(Point(5000, 5000), clamp=True)
     assert t.monitor is m
-    assert (t.x, t.y) == (1919, 1079)
+    assert t.global_point == Point(1919, 1079)
+    assert t.x / t.x_extent * 1920 == pytest.approx(1919.5, abs=1e-6)
+    assert t.y / t.y_extent * 1080 == pytest.approx(1079.5, abs=1e-6)
 
 
 def test_disabled_monitor_is_ignored():
@@ -218,7 +222,14 @@ def test_headless_output_behaves_like_any_other():
     assert mp.monitor_for_point(Point(10, 10)) is head
     t = mp.resolve_pointer_target(Point(960, 540))
     assert t.monitor is head
-    assert (t.x, t.y, t.x_extent, t.y_extent) == (960, 540, 1920, 1080)
+    assert t.global_point == Point(960, 540)
+    k = CoordinateMapper.POINTER_SUBSTEPS
+    assert (t.x, t.y, t.x_extent, t.y_extent) == (
+        960 * k + k // 2,
+        540 * k + k // 2,
+        1920 * k,
+        1080 * k,
+    )
 
 
 # ----------------------------------------------------- window-relative captures
@@ -259,6 +270,20 @@ def test_live_measured_pointer_mapping(rel_x, rel_y, gx, gy):
     """Replays the exact values observed from a live Hyprland 0.56.2 session."""
     mp = CoordinateMapper([C_DESKTOP])
     t = mp.resolve_pointer_target(Point(gx, gy))
-    assert (t.x, t.y) == (rel_x, rel_y)
-    assert (t.x_extent, t.y_extent) == (1600, 1000)
+    # The compositor maps x/x_extent across the output: we aim at the pixel centre,
+    # so float truncation always lands on the intended pixel.
+    assert t.x / t.x_extent * 1600 == pytest.approx(rel_x + 0.5, abs=1e-6)
+    assert t.y / t.y_extent * 1000 == pytest.approx(rel_y + 0.5, abs=1e-6)
+    assert math.floor(t.x / t.x_extent * 1600) == rel_x
+    assert math.floor(t.y / t.y_extent * 1000) == rel_y
     assert t.global_point == Point(gx, gy)
+
+
+def test_pointer_target_never_truncates_short():
+    """Every pixel of a 3440x1440 output must map to itself after float truncation."""
+    m = mon("DP-5", 0, 0, 3440, 1440, 1.0)
+    mp = CoordinateMapper([m])
+    for px in (0, 1, 91, 241, 1044, 2028, 2029, 3439):
+        t = mp.resolve_pointer_target(Point(px, px % 1440))
+        assert math.floor(t.x / t.x_extent * 3440) == px
+        assert math.floor(t.y / t.y_extent * 1440) == px % 1440

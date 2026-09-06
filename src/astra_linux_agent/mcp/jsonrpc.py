@@ -112,9 +112,7 @@ class JsonRpcConnection:
         self._next_request_id += 1
         future = asyncio.get_running_loop().create_future()
         self._pending[request_id] = future
-        await self._send(
-            {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
-        )
+        await self._send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params})
         try:
             async with asyncio.timeout(timeout):
                 return await future
@@ -266,8 +264,10 @@ class JsonRpcConnection:
 
     @staticmethod
     def _is_valid_id(value: JsonValue) -> bool:
-        return value is None or isinstance(value, str) or (
-            isinstance(value, int) and not isinstance(value, bool)
+        return (
+            value is None
+            or isinstance(value, str)
+            or (isinstance(value, int) and not isinstance(value, bool))
         )
 
     @staticmethod

@@ -10,12 +10,29 @@ from ...geometry import Point
 from ..wayland.keymap import keysym_for_name
 from .backend import InputBackend, InputCapabilities, InputError, MapperProvider
 
-_WTYPE_MODS = {"Control_L": "ctrl", "Control_R": "ctrl", "Shift_L": "shift", "Shift_R": "shift", "Alt_L": "alt", "Alt_R": "alt", "Super_L": "logo", "Super_R": "logo", "ISO_Level3_Shift": "altgr"}
+_WTYPE_MODS = {
+    "Control_L": "ctrl",
+    "Control_R": "ctrl",
+    "Shift_L": "shift",
+    "Shift_R": "shift",
+    "Alt_L": "alt",
+    "Alt_R": "alt",
+    "Super_L": "logo",
+    "Super_R": "logo",
+    "ISO_Level3_Shift": "altgr",
+}
 
 
 class WtypeBackend(InputBackend):
     name = "wtype"
-    capabilities = InputCapabilities(pointer=False, keyboard=True, absolute_pointer=False, per_output_binding=False, unicode_text=True, privileged=False)
+    capabilities = InputCapabilities(
+        pointer=False,
+        keyboard=True,
+        absolute_pointer=False,
+        per_output_binding=False,
+        unicode_text=True,
+        privileged=False,
+    )
 
     def __init__(self, mapper_provider: MapperProvider, binary: str | None = None) -> None:
         super().__init__(mapper_provider)
@@ -25,7 +42,9 @@ class WtypeBackend(InputBackend):
         self.binary: str = found
 
     async def _run(self, args: list[str]) -> None:
-        proc = await asyncio.create_subprocess_exec(self.binary, *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+        proc = await asyncio.create_subprocess_exec(
+            self.binary, *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
+        )
         _, err = await asyncio.wait_for(proc.communicate(), 10.0)
         if proc.returncode != 0:
             raise InputError(f"wtype failed: {err.decode(errors='replace').strip()[:200]}")
@@ -58,7 +77,9 @@ class WtypeBackend(InputBackend):
     async def release(self, *, button: str = "left") -> None:
         raise InputError("wtype has no pointer support")
 
-    async def drag(self, path: Sequence[Point], *, button: str = "left", steps_per_segment: int = 8) -> None:
+    async def drag(
+        self, path: Sequence[Point], *, button: str = "left", steps_per_segment: int = 8
+    ) -> None:
         raise InputError("wtype has no pointer support")
 
     async def scroll(self, p: Point, *, dx: int = 0, dy: int = 0) -> Point:

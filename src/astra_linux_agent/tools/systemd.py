@@ -195,9 +195,7 @@ class SystemdControlTool(SystemdTool):
             raise ToolArgumentError(f"unsupported systemd control verb: {verb}")
         scope = _scope(args)
         argv = _systemctl(scope, verb, unit)
-        intent = Intent(
-            f"service.{verb}", Lane.SERVICE, unit, {"scope": scope, "argv": argv}
-        )
+        intent = Intent(f"service.{verb}", Lane.SERVICE, unit, {"scope": scope, "argv": argv})
 
         async def run() -> ToolResult:
             result = await self._run(argv)

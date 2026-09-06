@@ -74,7 +74,9 @@ class ScopeGuard:
         if self.stage == "headless":
             if self.headless_name and window.monitor_name == self.headless_name:
                 return None
-            return f"stage 'headless': window {window.handle} is not on output {self.headless_name!r}"
+            return (
+                f"stage 'headless': window {window.handle} is not on output {self.headless_name!r}"
+            )
         if self._ws_matches(window.workspace_id, window.workspace_name):
             return None
         return f"stage 'workspace': window {window.handle} is not on workspace {self.workspace!r}"
@@ -86,7 +88,11 @@ class ScopeGuard:
             return "stage 'observe' permits observation only"
         if self.stage == "workspace":
             tid = int(target) if str(target).isdigit() else None
-            return None if self._ws_matches(tid, str(target)) else f"stage 'workspace' only permits workspace {self.workspace!r}"
+            return (
+                None
+                if self._ws_matches(tid, str(target))
+                else f"stage 'workspace' only permits workspace {self.workspace!r}"
+            )
         head = next((m for m in monitors if m.name == self.headless_name), None)
         if head is not None and str(target).isdigit() and head.active_workspace_id == int(target):
             return None

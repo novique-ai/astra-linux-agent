@@ -129,7 +129,9 @@ class AuditLog:
             "session_id": session_id or self.session_id,
             "details": "[redacted:sensitive]" if sensitive else _clean(details),
         }
-        encoded = (json.dumps(_clean(event_data), sort_keys=True, separators=(",", ":")) + "\n").encode()
+        encoded = (
+            json.dumps(_clean(event_data), sort_keys=True, separators=(",", ":")) + "\n"
+        ).encode()
         with self._write_lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self._rotate_if_needed(len(encoded))

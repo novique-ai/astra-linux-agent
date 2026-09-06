@@ -54,7 +54,9 @@ def _now_ms() -> int:
 class VirtualPointer:
     """A virtual pointer bound to a seat and optionally a specific output."""
 
-    def __init__(self, wl: WaylandClient, manager_id: int, pointer_id: int, output: OutputInfo | None) -> None:
+    def __init__(
+        self, wl: WaylandClient, manager_id: int, pointer_id: int, output: OutputInfo | None
+    ) -> None:
         self._wl = wl
         self._manager_id = manager_id
         self._id = pointer_id
@@ -92,13 +94,27 @@ class VirtualPointer:
     def motion_absolute(self, x: int, y: int, x_extent: int, y_extent: int) -> None:
         if x_extent <= 0 or y_extent <= 0:
             raise ValueError("extent must be positive")
-        self._wl.send(self._id, 1, pack_uint(_now_ms()) + pack_uint(x) + pack_uint(y) + pack_uint(x_extent) + pack_uint(y_extent))
+        self._wl.send(
+            self._id,
+            1,
+            pack_uint(_now_ms())
+            + pack_uint(x)
+            + pack_uint(y)
+            + pack_uint(x_extent)
+            + pack_uint(y_extent),
+        )
 
     def motion_relative(self, dx: float, dy: float) -> None:
         self._wl.send(self._id, 0, pack_uint(_now_ms()) + pack_fixed(dx) + pack_fixed(dy))
 
     def button(self, button: int, pressed: bool) -> None:
-        self._wl.send(self._id, 2, pack_uint(_now_ms()) + pack_uint(button) + pack_uint(_STATE_PRESSED if pressed else _STATE_RELEASED))
+        self._wl.send(
+            self._id,
+            2,
+            pack_uint(_now_ms())
+            + pack_uint(button)
+            + pack_uint(_STATE_PRESSED if pressed else _STATE_RELEASED),
+        )
 
     def axis_source_wheel(self) -> None:
         self._wl.send(self._id, 5, pack_uint(AXIS_SOURCE_WHEEL))
@@ -107,7 +123,11 @@ class VirtualPointer:
         self._wl.send(self._id, 3, pack_uint(_now_ms()) + pack_uint(axis) + pack_fixed(value))
 
     def axis_discrete(self, axis: int, value: float, discrete: int) -> None:
-        self._wl.send(self._id, 7, pack_uint(_now_ms()) + pack_uint(axis) + pack_fixed(value) + pack_int(discrete))
+        self._wl.send(
+            self._id,
+            7,
+            pack_uint(_now_ms()) + pack_uint(axis) + pack_fixed(value) + pack_int(discrete),
+        )
 
     def axis_stop(self, axis: int) -> None:
         self._wl.send(self._id, 6, pack_uint(_now_ms()) + pack_uint(axis))

@@ -166,10 +166,18 @@ class AgentConfig:
     """Stage C: the one workspace the agent may act on."""
 
     def audit_path(self) -> Path:
-        return Path(self.audit.path).expanduser() if self.audit.path else xdg_state_home() / APP_DIR_NAME / "audit.jsonl"
+        return (
+            Path(self.audit.path).expanduser()
+            if self.audit.path
+            else xdg_state_home() / APP_DIR_NAME / "audit.jsonl"
+        )
 
     def stop_file(self) -> Path:
-        return Path(self.emergency.stop_file).expanduser() if self.emergency.stop_file else xdg_runtime_dir() / APP_DIR_NAME / "STOP"
+        return (
+            Path(self.emergency.stop_file).expanduser()
+            if self.emergency.stop_file
+            else xdg_runtime_dir() / APP_DIR_NAME / "STOP"
+        )
 
     def validate(self) -> list[str]:
         problems: list[str] = []
@@ -181,7 +189,10 @@ class AgentConfig:
             problems.append(f"unknown input backend {self.input.backend!r}")
         if self.policy.confirmation not in ("deny", "tty"):
             problems.append("policy.confirmation must be 'deny' or 'tty'")
-        if self.display.headless.enabled and not self.display.headless.name.replace("-", "").replace("_", "").isalnum():
+        if (
+            self.display.headless.enabled
+            and not self.display.headless.name.replace("-", "").replace("_", "").isalnum()
+        ):
             problems.append("display.headless.name must be alphanumeric/-/_")
         return problems
 
@@ -246,7 +257,7 @@ def to_dict(cfg: Any) -> dict[str, Any]:
     return dataclasses.asdict(cfg)
 
 
-EXAMPLE_TOML = '''# astra-linux-agent configuration
+EXAMPLE_TOML = """# astra-linux-agent configuration
 # Location: $XDG_CONFIG_HOME/astra-linux-agent/config.toml  (~/.config/astra-linux-agent/config.toml)
 # No secrets live here: Astra is reached through your ChatGPT-authenticated Codex (no API key).
 
@@ -308,4 +319,4 @@ auto_release_s = 5.0
 [runtime]
 structured_state = true    # append DESKTOP_STATE text to every screenshot result
 stability_timeout_s = 3.0  # event-driven settle after each action
-'''
+"""

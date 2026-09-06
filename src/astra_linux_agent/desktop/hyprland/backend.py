@@ -22,7 +22,16 @@ _SAFE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 
 def _lua_str(s: str) -> str:
     """Quote ``s`` as a Lua string literal."""
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "").replace("\0", "") + '"'
+    return (
+        '"'
+        + s.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\n", "\\n")
+        .replace("\r", "")
+        .replace("\0", "")
+        + '"'
+    )
+
 
 # Hyprland event name -> neutral kind. Prefer the v2 variants (they carry addresses/ids).
 _EVENT_KINDS = {
@@ -71,7 +80,12 @@ def _parse_event(ev: HyprEvent) -> DesktopEvent:
         fields = {"address": f[0], "floating": f[1] == "1"}
     else:
         fields = {"data": ev.data}
-    if "address" in fields and isinstance(fields["address"], str) and fields["address"] and not fields["address"].startswith("0x"):
+    if (
+        "address" in fields
+        and isinstance(fields["address"], str)
+        and fields["address"]
+        and not fields["address"].startswith("0x")
+    ):
         fields["address"] = "0x" + fields["address"]
     return DesktopEvent(kind=kind, fields=fields, raw=f"{ev.name}>>{ev.data}", ts=ev.ts)
 
@@ -83,6 +97,7 @@ class HyprlandBackend(CompositorBackend):
         self.ipc = ipc or HyprlandIPC()
         self._handles: dict[str, str] = {}  # handle -> address (refreshed on each windows())
         self._virtual_outputs: set[str] = set()
+        self._session_cache: tuple[float, SessionState] | None = None
 
     # -- helpers -------------------------------------------------------------------
 
@@ -109,7 +124,11 @@ class HyprlandBackend(CompositorBackend):
 
     @staticmethod
     def _lua_ws(workspace: int | str) -> str:
-        return str(int(workspace)) if isinstance(workspace, int) or str(workspace).isdigit() else _lua_str(str(workspace))
+        return (
+            str(int(workspace))
+            if isinstance(workspace, int) or str(workspace).isdigit()
+            else _lua_str(str(workspace))
+        )
 
     # -- observation ---------------------------------------------------------------
 
@@ -125,13 +144,18 @@ class HyprlandBackend(CompositorBackend):
         out: list[Monitor] = []
         for m in raw:
             mon = monitor_from_json(m)
-            if not mon.is_virtual and (mon.name in self._virtual_outputs or (not mon.make and not mon.model and not mon.description)):
+            if not mon.is_virtual and (
+                mon.name in self._virtual_outputs
+                or (not mon.make and not mon.model and not mon.description)
+            ):
                 mon = replace(mon, is_virtual=True)
             out.append(mon)
         return out
 
     async def windows(self) -> list[Window]:
-        raw, active = await asyncio.gather(self.ipc.request_json("clients"), self.ipc.request_json("activewindow"))
+        raw, active = await asyncio.gather(
+            self.ipc.request_json("clients"), self.ipc.request_json("activewindow")
+        )
         focused = active.get("address") if isinstance(active, dict) else None
         wins = [window_from_json(c, focused_address=focused) for c in raw]
         self._handles = {w.handle: w.native_address for w in wins}
@@ -162,7 +186,17 @@ class HyprlandBackend(CompositorBackend):
         return CursorState(position=p)
 
     async def session(self) -> SessionState:
-        return SessionState(locked=await _session_locked(), compositor="hyprland", compositor_version=await self.version())
+        now = time.monotonic()
+        if self._session_cache is None or now - self._session_cache[0] > 2.0:
+            self._session_cache = (
+                now,
+                SessionState(
+                    locked=await _session_locked(),
+                    compositor="hyprland",
+                    compositor_version=await self.version(),
+                ),
+            )
+        return self._session_cache[1]
 
     # -- window control ------------------------------------------------------------
 
@@ -207,9 +241,13 @@ class HyprlandBackend(CompositorBackend):
     # -- workspaces / launching ----------------------------------------------------
 
     async def switch_workspace(self, workspace: int | str) -> None:
-        await self._dsp(f"workspace {workspace}", f"hl.dsp.focus({{ workspace = {self._lua_ws(workspace)} }})")
+        await self._dsp(
+            f"workspace {workspace}", f"hl.dsp.focus({{ workspace = {self._lua_ws(workspace)} }})"
+        )
 
-    async def launch(self, command: str, *, workspace: int | str | None = None, silent: bool = True) -> None:
+    async def launch(
+        self, command: str, *, workspace: int | str | None = None, silent: bool = True
+    ) -> None:
         if workspace is None:
             await self._dsp(f"exec {command}", f"hl.dsp.exec_cmd({_lua_str(command)})")
             return
@@ -225,7 +263,15 @@ class HyprlandBackend(CompositorBackend):
 
     # -- outputs ---------------------------------------------------------------------
 
-    async def create_virtual_output(self, name: str, width: int, height: int, *, scale: float = 1.0, position: Point | None = None) -> Monitor:
+    async def create_virtual_output(
+        self,
+        name: str,
+        width: int,
+        height: int,
+        *,
+        scale: float = 1.0,
+        position: Point | None = None,
+    ) -> Monitor:
         """Create (or re-enable) a headless output and give it a mode.
 
         Some desktops run a monitor-profile daemon (Omarchy ships ``hyprmoncfg``)
@@ -258,9 +304,13 @@ class HyprlandBackend(CompositorBackend):
                         if not m.disabled and m.pixel_width == int(width):
                             return m
                 await asyncio.sleep(0.05)
-        raise CompositorError(f"output {name!r} did not come up with the requested mode (last state: {last})")
+        raise CompositorError(
+            f"output {name!r} did not come up with the requested mode (last state: {last})"
+        )
 
-    async def configure_monitor(self, name: str, width: int, height: int, *, scale: float, x: int, y: int, refresh: int = 60) -> None:
+    async def configure_monitor(
+        self, name: str, width: int, height: int, *, scale: float, x: int, y: int, refresh: int = 60
+    ) -> None:
         """Apply a monitor mode/position/scale at runtime.
 
         Hyprland with the classic ``hyprland.conf`` parser accepts ``keyword
@@ -329,7 +379,9 @@ class HyprlandBackend(CompositorBackend):
 
         return pred
 
-    async def wait_for_event(self, kind: str, timeout: float, **match: object) -> DesktopEvent | None:
+    async def wait_for_event(
+        self, kind: str, timeout: float, **match: object
+    ) -> DesktopEvent | None:
         """Wait for an event that has not happened yet. Prefer :meth:`expect` around actions."""
         ev = await self.ipc.wait_for(self._event_pred(kind, match), timeout)
         return _parse_event(ev) if ev else None
@@ -362,7 +414,11 @@ async def _session_locked() -> bool:
     if shutil.which("loginctl"):
         with contextlib.suppress(Exception):
             proc = await asyncio.create_subprocess_exec(
-                "loginctl", "list-sessions", "--no-legend", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
+                "loginctl",
+                "list-sessions",
+                "--no-legend",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
             )
             out, _ = await asyncio.wait_for(proc.communicate(), 3.0)
             for line in out.decode().splitlines():
@@ -370,7 +426,15 @@ async def _session_locked() -> bool:
                 if not sid:
                     continue
                 p2 = await asyncio.create_subprocess_exec(
-                    "loginctl", "show-session", sid, "-p", "Type", "-p", "LockedHint", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
+                    "loginctl",
+                    "show-session",
+                    sid,
+                    "-p",
+                    "Type",
+                    "-p",
+                    "LockedHint",
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.DEVNULL,
                 )
                 o2, _ = await asyncio.wait_for(p2.communicate(), 3.0)
                 props = dict(kv.split("=", 1) for kv in o2.decode().split() if "=" in kv)

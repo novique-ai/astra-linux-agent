@@ -75,9 +75,9 @@ class CDPConnection:
         self._next_id = 0
         self._pending: dict[int, asyncio.Future[JSONDict]] = {}
         self._callbacks: dict[str, list[EventCallback]] = defaultdict(list)
-        self._waiters: dict[
-            str, list[tuple[asyncio.Future[JSONDict], EventPredicate | None]]
-        ] = defaultdict(list)
+        self._waiters: dict[str, list[tuple[asyncio.Future[JSONDict], EventPredicate | None]]] = (
+            defaultdict(list)
+        )
         self._callback_tasks: set[asyncio.Future[object]] = set()
         self._reader_task = asyncio.create_task(self._read_messages(), name="cdp-reader")
         self._closed = False
@@ -170,9 +170,7 @@ class CDPConnection:
 
     async def attach_to_target(self, target_id: str) -> str:
         """Attach in flattened mode and return the session id for scoped calls."""
-        result = await self.send(
-            "Target.attachToTarget", {"targetId": target_id, "flatten": True}
-        )
+        result = await self.send("Target.attachToTarget", {"targetId": target_id, "flatten": True})
         session_id = result.get("sessionId")
         if not isinstance(session_id, str):
             raise CDPError(-1, "Target.attachToTarget returned no session id")

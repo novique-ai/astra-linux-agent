@@ -46,7 +46,8 @@ def monitor_from_json(m: dict[str, Any]) -> Monitor:
         model=str(m.get("model", "")),
         description=str(m.get("description", "")),
         active_workspace_id=int(aw["id"]) if "id" in aw else None,
-        is_virtual=name.upper().startswith("HEADLESS") or "headless" in str(m.get("description", "")).lower(),
+        is_virtual=name.upper().startswith("HEADLESS")
+        or "headless" in str(m.get("description", "")).lower(),
     )
 
 

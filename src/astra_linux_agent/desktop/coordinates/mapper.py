@@ -44,9 +44,9 @@ class PointerTarget:
 
     ``zwlr_virtual_pointer_v1.motion_absolute`` takes an integer coordinate
     plus an extent; the compositor maps ``x / x_extent`` linearly across the
-    output.  We therefore express the target as monitor-relative logical
-    units together with that monitor's logical extent, which is exactly what
-    the wire protocol wants and keeps the arithmetic in one place.
+    output.  ``x``/``y`` are expressed in ``POINTER_SUBSTEPS`` sub-pixels of
+    monitor-relative logical units, aimed at the pixel centre; ``global_point``
+    is the whole logical pixel the cursor will land on.
     """
 
     monitor: Monitor
@@ -59,6 +59,9 @@ class PointerTarget:
 
 class CoordinateMapper:
     """Maps between transmitted-image space and global logical space."""
+
+    POINTER_SUBSTEPS = 64
+    """Sub-pixel resolution of absolute pointer targets (see resolve_pointer_target)."""
 
     def __init__(self, monitors: list[Monitor]) -> None:
         self._monitors = list(monitors)
@@ -166,24 +169,23 @@ class CoordinateMapper:
                 raise UnmappedPointError("no enabled outputs available")
             p = monitor.logical.clamp(p)
 
-        rel_x = p.x - monitor.logical.x
-        rel_y = p.y - monitor.logical.y
+        w = max(1, round(monitor.logical.width))
+        h = max(1, round(monitor.logical.height))
+        ix = min(max(round(p.x - monitor.logical.x), 0), w - 1)
+        iy = min(max(round(p.y - monitor.logical.y), 0), h - 1)
 
-        # The extent is expressed in whole logical units. Using the monitor's
-        # logical size keeps the mapping identity: rel_x units in, rel_x units
-        # out, which is what the live verification on Hyprland 0.56 showed.
-        x_extent = max(1, round(monitor.logical.width))
-        y_extent = max(1, round(monitor.logical.height))
-
-        ix = min(max(round(rel_x), 0), x_extent - 1)
-        iy = min(max(round(rel_y), 0), y_extent - 1)
-
+        # The compositor computes ``x / x_extent * width`` in floating point and
+        # truncates.  Sending the raw pixel index occasionally lands one pixel
+        # short (241/1440*1440 -> 240.999…).  Aim at the pixel *centre* with a
+        # finer extent instead: (ix*K + K/2) / (w*K) * w == ix + 0.5, which
+        # always truncates to ix.
+        k = self.POINTER_SUBSTEPS
         return PointerTarget(
             monitor=monitor,
-            x=ix,
-            y=iy,
-            x_extent=x_extent,
-            y_extent=y_extent,
+            x=ix * k + k // 2,
+            y=iy * k + k // 2,
+            x_extent=w * k,
+            y_extent=h * k,
             global_point=Point(monitor.logical.x + ix, monitor.logical.y + iy),
         )
 

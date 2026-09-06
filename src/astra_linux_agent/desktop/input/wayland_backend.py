@@ -20,10 +20,17 @@ from .backend import InputBackend, InputCapabilities, InputError, MapperProvider
 class WaylandInputBackend(InputBackend):
     name = "wayland"
     capabilities = InputCapabilities(
-        pointer=True, keyboard=True, absolute_pointer=True, per_output_binding=True, unicode_text=True, privileged=False
+        pointer=True,
+        keyboard=True,
+        absolute_pointer=True,
+        per_output_binding=True,
+        unicode_text=True,
+        privileged=False,
     )
 
-    def __init__(self, mapper_provider: MapperProvider, *, display: str | None = None, key_delay_ms: int = 2) -> None:
+    def __init__(
+        self, mapper_provider: MapperProvider, *, display: str | None = None, key_delay_ms: int = 2
+    ) -> None:
         super().__init__(mapper_provider)
         self._display = display
         self._wl: WaylandClient | None = None
@@ -62,7 +69,9 @@ class WaylandInputBackend(InputBackend):
             wl.refresh_outputs()
             out = wl.output_by_connector(output_name)
         try:
-            vp = VirtualPointer.create(wl, output=out)  # falls back to the focused output if unknown
+            vp = VirtualPointer.create(
+                wl, output=out
+            )  # falls back to the focused output if unknown
         except WaylandError as e:
             raise InputError(str(e)) from e
         self._pointers[output_name if out is not None else "*"] = vp
@@ -77,7 +86,9 @@ class WaylandInputBackend(InputBackend):
     async def move(self, p: Point) -> Point:
         async with self._lock:
             target, vp = self._resolve(p)
-            await asyncio.to_thread(vp.move_to, target.x, target.y, target.x_extent, target.y_extent)
+            await asyncio.to_thread(
+                vp.move_to, target.x, target.y, target.x_extent, target.y_extent
+            )
             return target.global_point
 
     async def click(self, p: Point, *, button: str = "left", count: int = 1) -> Point:
@@ -113,7 +124,9 @@ class WaylandInputBackend(InputBackend):
                 await asyncio.to_thread(vp.release, btn)
             self._pressed_button = None
 
-    async def drag(self, path: Sequence[Point], *, button: str = "left", steps_per_segment: int = 8) -> None:
+    async def drag(
+        self, path: Sequence[Point], *, button: str = "left", steps_per_segment: int = 8
+    ) -> None:
         if len(path) < 2:
             raise InputError("drag needs at least two points")
         btn = _button(button)

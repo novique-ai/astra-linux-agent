@@ -177,9 +177,7 @@ async def run_subprocess(
     captured_bytes = 0
     truncated = False
 
-    async def read_stream(
-        stream: asyncio.StreamReader | None, destination: bytearray
-    ) -> None:
+    async def read_stream(stream: asyncio.StreamReader | None, destination: bytearray) -> None:
         nonlocal captured_bytes, truncated
         if stream is None:
             return

@@ -259,9 +259,7 @@ class FsMoveTool(Tool):
             args, required={"source": str, "destination": str}, optional={"overwrite": bool}
         )
         source = resolve_path(self.ctx, require_nonempty(args["source"], "source"))
-        destination = resolve_path(
-            self.ctx, require_nonempty(args["destination"], "destination")
-        )
+        destination = resolve_path(self.ctx, require_nonempty(args["destination"], "destination"))
         overwrite = args.get("overwrite", False)
         intent = _path_intent(
             self.name,
@@ -404,9 +402,7 @@ class FsSearchTool(Tool):
                         payload.decode("utf-8", errors="replace").splitlines(), start=1
                     ):
                         if expression.search(line):
-                            matches.append(
-                                {"path": str(path), "line": line_number, "text": line}
-                            )
+                            matches.append({"path": str(path), "line": line_number, "text": line})
                             if len(matches) >= max_results:
                                 break
                 return ToolResult(

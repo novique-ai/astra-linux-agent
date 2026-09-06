@@ -163,9 +163,7 @@ class ContainersControlTool(ContainerTool):
     }
 
     def plan(self, args: dict[str, Any]) -> ToolPlan:
-        validate_args(
-            args, required={"container": str, "verb": str}, optional={"force": bool}
-        )
+        validate_args(args, required={"container": str, "verb": str}, optional={"force": bool})
         container = require_nonempty(args["container"], "container")
         verb = args["verb"]
         if verb not in _CONTROL_VERBS:
@@ -176,9 +174,7 @@ class ContainersControlTool(ContainerTool):
         if verb == "rm" and args.get("force", False):
             arguments.append("--force")
         arguments.append(container)
-        intent = Intent(
-            f"container.{verb}", Lane.CONTAINER, container, {"argv": arguments}
-        )
+        intent = Intent(f"container.{verb}", Lane.CONTAINER, container, {"argv": arguments})
 
         async def run() -> ToolResult:
             result = await self._run(arguments)

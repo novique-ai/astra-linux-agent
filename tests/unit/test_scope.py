@@ -18,9 +18,7 @@ from .fakes import make_monitor, make_window, make_workspace
         ("desktop", ConsequenceLevel.PRIVILEGED, True),
     ],
 )
-def test_check_level_for_every_stage(
-    stage: str, level: ConsequenceLevel, allowed: bool
-) -> None:
+def test_check_level_for_every_stage(stage: str, level: ConsequenceLevel, allowed: bool) -> None:
     assert (ScopeGuard(stage).check_level(level) is None) is allowed
 
 

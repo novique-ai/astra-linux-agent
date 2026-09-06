@@ -77,7 +77,9 @@ def test_shell_intent_uses_shlex_for_chains_and_sudo(context: ToolContext) -> No
 
 
 @pytest.mark.asyncio
-async def test_run_subprocess_scrubs_host_secrets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_run_subprocess_scrubs_host_secrets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "must-not-leak")
     code = "import os; print(os.environ.get('OPENAI_API_KEY', 'missing'))"
     result = await run_subprocess(
@@ -255,9 +257,7 @@ async def test_git_tools_use_real_temporary_repository(tmp_path: Path) -> None:
     log = await GitLogTool(context).plan({"max_count": 1}).run()
 
     assert status.ok
-    assert status.data["entries"] == [
-        {"index": " ", "worktree": "M", "path": "tracked.txt"}
-    ]
+    assert status.data["entries"] == [{"index": " ", "worktree": "M", "path": "tracked.txt"}]
     assert log.ok
     assert len(log.data["commits"]) == 1
     assert log.data["commits"][0]["subject"] == "initial"

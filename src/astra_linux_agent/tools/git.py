@@ -159,9 +159,7 @@ class GitDiffTool(GitTool):
     }
 
     def plan(self, args: dict[str, Any]) -> ToolPlan:
-        validate_args(
-            args, optional={"cwd": str, "staged": bool, "revision": str, "paths": list}
-        )
+        validate_args(args, optional={"cwd": str, "staged": bool, "revision": str, "paths": list})
         repo = self._repo(args)
         paths = _string_list(args.get("paths", []), "paths")
         revision = args.get("revision")

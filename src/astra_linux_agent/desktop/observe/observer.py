@@ -49,7 +49,13 @@ _STABILITY_EVENTS = {
 
 
 class DesktopObserver:
-    def __init__(self, backend: CompositorBackend, capture: CaptureBackend, *, default_monitor: str | None = None) -> None:
+    def __init__(
+        self,
+        backend: CompositorBackend,
+        capture: CaptureBackend,
+        *,
+        default_monitor: str | None = None,
+    ) -> None:
         self.backend = backend
         self.capture = capture
         self.default_monitor = default_monitor
@@ -106,28 +112,46 @@ class DesktopObserver:
         )
         return obs
 
-    async def _capture(self, opts: ObserveOptions, monitors: list[Monitor], windows: list, mapper: CoordinateMapper) -> CaptureFrame:
+    async def _capture(
+        self, opts: ObserveOptions, monitors: list[Monitor], windows: list, mapper: CoordinateMapper
+    ) -> CaptureFrame:
         if opts.target == "window":
             if not opts.window:
                 raise CaptureError("window capture needs a window handle")
             win = next((w for w in windows if w.handle == opts.window), None)
             if win is None:
                 raise CaptureError(f"window {opts.window!r} not found")
-            mon = mapper.monitor_by_name(win.monitor_name) or mapper.monitor_for_point(win.rect.center) or self._pick_monitor(monitors, None)
+            mon = (
+                mapper.monitor_by_name(win.monitor_name)
+                or mapper.monitor_for_point(win.rect.center)
+                or self._pick_monitor(monitors, None)
+            )
             scale = self._scale_for(win.rect, mon, opts.max_dimension)
-            return await self.capture.capture_window(win, mon, scale=scale, cursor=opts.include_cursor)
+            return await self.capture.capture_window(
+                win, mon, scale=scale, cursor=opts.include_cursor
+            )
         if opts.target == "region":
             if opts.region is None:
                 raise CaptureError("region capture needs a rect")
-            mon = mapper.monitor_for_point(opts.region.center) or self._pick_monitor(monitors, opts.monitor)
+            mon = mapper.monitor_for_point(opts.region.center) or self._pick_monitor(
+                monitors, opts.monitor
+            )
             scale = self._scale_for(opts.region, mon, opts.max_dimension)
-            return await self.capture.capture_region(opts.region, scale=scale, cursor=opts.include_cursor)
+            return await self.capture.capture_region(
+                opts.region, scale=scale, cursor=opts.include_cursor
+            )
         if opts.target == "desktop":
             bounds = mapper.layout_bounds()
             mon = self._pick_monitor(monitors, opts.monitor)
             scale = self._scale_for(bounds, mon, opts.max_dimension)
-            frame = await self.capture.capture_region(bounds, scale=scale, cursor=opts.include_cursor)
-            return CaptureFrame(**{**frame.__dict__, "target": "desktop"}) if hasattr(frame, "__dict__") else frame
+            frame = await self.capture.capture_region(
+                bounds, scale=scale, cursor=opts.include_cursor
+            )
+            return (
+                CaptureFrame(**{**frame.__dict__, "target": "desktop"})
+                if hasattr(frame, "__dict__")
+                else frame
+            )
         mon = self._pick_monitor(monitors, opts.monitor)
         scale = self._scale_for(mon.logical, mon, opts.max_dimension)
         return await self.capture.capture_monitor(mon, scale=scale, cursor=opts.include_cursor)
@@ -144,7 +168,14 @@ class DesktopObserver:
 
     # -- stability ---------------------------------------------------------------------
 
-    async def wait_stable(self, *, timeout: float = 3.0, quiet_ms: int = 250, visual: bool = True, monitor: str | None = None) -> str:
+    async def wait_stable(
+        self,
+        *,
+        timeout: float = 3.0,
+        quiet_ms: int = 250,
+        visual: bool = True,
+        monitor: str | None = None,
+    ) -> str:
         """Wait until the desktop settles. Returns the reason we stopped waiting.
 
         Two signals: the compositor event stream going quiet for ``quiet_ms``,
@@ -155,13 +186,15 @@ class DesktopObserver:
         quiet = quiet_ms / 1000.0
         last_event = time.monotonic()
         prev_thumb = None
+        saw_event = False
         async with self.backend.subscribe() as q:
             while True:
                 now = time.monotonic()
                 if now >= deadline:
                     return "timeout"
                 if now - last_event >= quiet:
-                    if not visual:
+                    if not visual or not saw_event:
+                        # Nothing happened at all: a visual double-check would only cost a capture.
                         return "events_quiet"
                     thumb = await self._thumbnail(monitor)
                     if thumb is None:
@@ -177,6 +210,7 @@ class DesktopObserver:
                 if ev.kind in _STABILITY_EVENTS:
                     last_event = time.monotonic()
                     prev_thumb = None
+                    saw_event = True
 
     async def _thumbnail(self, monitor: str | None):
         try:

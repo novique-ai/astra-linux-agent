@@ -177,7 +177,9 @@ class WaylandClient:
 
     # -- sending --------------------------------------------------------------
 
-    def send(self, object_id: int, opcode: int, payload: bytes = b"", fds: list[int] | None = None) -> None:
+    def send(
+        self, object_id: int, opcode: int, payload: bytes = b"", fds: list[int] | None = None
+    ) -> None:
         if self._closed:
             raise WaylandError("connection closed")
         size = 8 + len(payload)
@@ -270,9 +272,12 @@ class WaylandClient:
             (ver,) = struct.unpack_from("<I", body, off)
             g = Global(name, iface, ver)
             self.globals[name] = g
-            if iface == "wl_output" and self._registry_id is not None and any(
-                o.global_name == name for o in self.outputs.values()
-            ) is False and self._seat_id is not None:
+            if (
+                iface == "wl_output"
+                and self._registry_id is not None
+                and any(o.global_name == name for o in self.outputs.values()) is False
+                and self._seat_id is not None
+            ):
                 # Hot-plugged output (e.g. a headless one created after connect).
                 self._bind_output(g)
             for added_cb in self.on_global_added:
@@ -293,7 +298,9 @@ class WaylandClient:
                 return g
         return None
 
-    def bind(self, g: Global, version: int, handler: Callable[[int, bytes], None] | None = None) -> int:
+    def bind(
+        self, g: Global, version: int, handler: Callable[[int, bytes], None] | None = None
+    ) -> int:
         if self._registry_id is None:
             raise WaylandError("registry not initialised")
         oid = self.new_id()
@@ -323,6 +330,7 @@ class WaylandClient:
         oid = self.bind(g, ver)
         info = OutputInfo(object_id=oid, global_name=g.name)
         self.outputs[oid] = info
+
         def _handler(op: int, body: bytes, _o: OutputInfo = info) -> None:
             self._on_output_event(_o, op, body)
 

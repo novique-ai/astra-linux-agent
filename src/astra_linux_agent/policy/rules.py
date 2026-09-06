@@ -14,7 +14,7 @@ from typing import Any
 from .intent import Intent, Lane
 from .model import ConsequenceLevel, Decision
 
-_DEFAULT_POLICY_TOML = r'''
+_DEFAULT_POLICY_TOML = r"""
 [policy]
 workspace_roots = []
 allowed_apps = ["firefox", "chromium", "google-chrome", "org.mozilla.firefox"]
@@ -232,7 +232,7 @@ action = "*"
 level = "CONSEQUENTIAL"
 decision = "CONFIRM"
 reason = "unclassified operations require confirmation"
-'''
+"""
 
 _ASSIGNMENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=.*", re.DOTALL)
 _PREFIXES = frozenset({"sudo", "doas", "pkexec"})
@@ -279,7 +279,11 @@ def _effective_argv(command: list[str]) -> list[str]:
     while index < len(command) and command[index].startswith("-"):
         option = command[index].split("=", maxsplit=1)[0]
         index += 1
-        if option in _OPTIONS_WITH_VALUES and "=" not in command[index - 1] and index < len(command):
+        if (
+            option in _OPTIONS_WITH_VALUES
+            and "=" not in command[index - 1]
+            and index < len(command)
+        ):
             index += 1
     return command[index:]
 

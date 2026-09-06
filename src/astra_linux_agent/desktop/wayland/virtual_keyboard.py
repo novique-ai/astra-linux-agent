@@ -68,7 +68,9 @@ class VirtualKeyboard:
         try:
             os.write(fd, data)
             # keymap(format, fd, size): fd travels as ancillary data.
-            self._wl.send(self._id, 0, pack_uint(KEYMAP_FORMAT_XKB_V1) + pack_uint(len(data)), fds=[fd])
+            self._wl.send(
+                self._id, 0, pack_uint(KEYMAP_FORMAT_XKB_V1) + pack_uint(len(data)), fds=[fd]
+            )
         finally:
             os.close(fd)
         self._wl.roundtrip()
@@ -79,11 +81,15 @@ class VirtualKeyboard:
         self._wl.send(
             self._id,
             1,
-            pack_uint(_now_ms()) + pack_uint(self._keymap.evdev_code(keysym)) + pack_uint(_PRESSED if pressed else _RELEASED),
+            pack_uint(_now_ms())
+            + pack_uint(self._keymap.evdev_code(keysym))
+            + pack_uint(_PRESSED if pressed else _RELEASED),
         )
 
     def _modifiers(self) -> None:
-        self._wl.send(self._id, 2, pack_uint(self._depressed) + pack_uint(0) + pack_uint(0) + pack_uint(0))
+        self._wl.send(
+            self._id, 2, pack_uint(self._depressed) + pack_uint(0) + pack_uint(0) + pack_uint(0)
+        )
 
     def _pace(self) -> None:
         if self.key_delay_s > 0:

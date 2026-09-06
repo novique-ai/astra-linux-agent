@@ -90,7 +90,11 @@ def ensure_wayland_env() -> dict[str, str]:
             added["XDG_RUNTIME_DIR"] = rt
     if rt and not os.environ.get("WAYLAND_DISPLAY"):
         socks = sorted(
-            (p for p in Path(rt).glob("wayland-*") if p.is_socket() and not p.name.endswith(".lock")),
+            (
+                p
+                for p in Path(rt).glob("wayland-*")
+                if p.is_socket() and not p.name.endswith(".lock")
+            ),
             key=lambda p: p.stat().st_mtime,
         )
         if socks:
@@ -126,7 +130,9 @@ def make_backend(cfg: AgentConfig) -> CompositorBackend:
             return HyprlandBackend()
         except HyprlandError as e:
             raise BootstrapError(f"Hyprland detected but its IPC is unreachable: {e}") from e
-    raise BootstrapError("no supported compositor detected (Hyprland is the only backend in 0.1). Is HYPRLAND_INSTANCE_SIGNATURE / XDG_RUNTIME_DIR set?")
+    raise BootstrapError(
+        "no supported compositor detected (Hyprland is the only backend in 0.1). Is HYPRLAND_INSTANCE_SIGNATURE / XDG_RUNTIME_DIR set?"
+    )
 
 
 def make_input(cfg: AgentConfig, observer: DesktopObserver) -> InputBackend | None:
@@ -135,7 +141,9 @@ def make_input(cfg: AgentConfig, observer: DesktopObserver) -> InputBackend | No
     provider = observer.mapper
     name = cfg.input.backend
     if name == "wayland":
-        return WaylandInputBackend(provider, display=cfg.input.display, key_delay_ms=cfg.input.key_delay_ms)
+        return WaylandInputBackend(
+            provider, display=cfg.input.display, key_delay_ms=cfg.input.key_delay_ms
+        )
     if name == "wtype":
         return WtypeBackend(provider)
     if name == "ydotool":
@@ -143,16 +151,25 @@ def make_input(cfg: AgentConfig, observer: DesktopObserver) -> InputBackend | No
     raise BootstrapError(f"unknown input backend {name!r}")
 
 
-def make_policy(cfg: AgentConfig, confirmation: Any | None) -> tuple[PolicyEngine, AuditLog, KillSwitch, HumanTakeover]:
+def make_policy(
+    cfg: AgentConfig, confirmation: Any | None
+) -> tuple[PolicyEngine, AuditLog, KillSwitch, HumanTakeover]:
     roots: list[str | Path] = [str(Path(r).expanduser()) for r in cfg.policy.workspace_roots]
-    rules = RuleSet.from_toml(Path(cfg.policy.rules_file).expanduser(), workspace_roots=roots) if cfg.policy.rules_file else RuleSet.default(workspace_roots=roots)
+    rules = (
+        RuleSet.from_toml(Path(cfg.policy.rules_file).expanduser(), workspace_roots=roots)
+        if cfg.policy.rules_file
+        else RuleSet.default(workspace_roots=roots)
+    )
     audit_path = cfg.audit_path()
     audit_path.parent.mkdir(parents=True, exist_ok=True)
     audit = AuditLog(audit_path, max_bytes=cfg.audit.max_bytes, keep=cfg.audit.keep)
     stop = cfg.stop_file()
     stop.parent.mkdir(parents=True, exist_ok=True)
     ks = KillSwitch(stop)
-    takeover = HumanTakeover(stop.parent / "HUMAN_TAKEOVER", auto_release_after=cfg.emergency.auto_release_s if cfg.emergency.human_takeover else None)
+    takeover = HumanTakeover(
+        stop.parent / "HUMAN_TAKEOVER",
+        auto_release_after=cfg.emergency.auto_release_s if cfg.emergency.human_takeover else None,
+    )
     engine = PolicyEngine(rules, audit, ks, confirmation, human_takeover=takeover)
     for g in cfg.policy.grants:
         lane, _, action = g.partition(":")
@@ -164,7 +181,9 @@ def make_policy(cfg: AgentConfig, confirmation: Any | None) -> tuple[PolicyEngin
     return engine, audit, ks, takeover
 
 
-async def ensure_headless(cfg: AgentConfig, backend: CompositorBackend, notes: list[str]) -> Monitor | None:
+async def ensure_headless(
+    cfg: AgentConfig, backend: CompositorBackend, notes: list[str]
+) -> Monitor | None:
     h = cfg.display.headless
     if not h.enabled:
         return None
@@ -183,7 +202,9 @@ async def ensure_headless(cfg: AgentConfig, backend: CompositorBackend, notes: l
     return mon
 
 
-async def build_stack(cfg: AgentConfig, *, confirmation: Any | None = None, want_browser: bool | None = None) -> AgentStack:
+async def build_stack(
+    cfg: AgentConfig, *, confirmation: Any | None = None, want_browser: bool | None = None
+) -> AgentStack:
     notes: list[str] = []
     added = ensure_wayland_env()
     if added:
@@ -196,23 +217,48 @@ async def build_stack(cfg: AgentConfig, *, confirmation: Any | None = None, want
     await observer.monitors()
     policy, audit, ks, takeover = make_policy(cfg, confirmation)
     input_backend = make_input(cfg, observer)
-    scope = ScopeGuard(stage=cfg.stage, headless_name=headless.name if headless else cfg.display.headless.name if cfg.stage == "headless" else None, workspace=cfg.workspace)
+    scope = ScopeGuard(
+        stage=cfg.stage,
+        headless_name=headless.name
+        if headless
+        else cfg.display.headless.name
+        if cfg.stage == "headless"
+        else None,
+        workspace=cfg.workspace,
+    )
     if cfg.stage == "headless" and headless is None:
         raise BootstrapError("stage 'headless' requires display.headless.enabled = true")
     registry: ToolRegistry | None = None
     if cfg.tools.enabled is None or cfg.tools.enabled:
-        ctx = ToolContext(workspace_roots=[Path(r).expanduser() for r in cfg.policy.workspace_roots], env={}, cwd=Path(cfg.tools.cwd).expanduser() if cfg.tools.cwd else Path.cwd(), timeout_s=cfg.tools.timeout_s)
+        ctx = ToolContext(
+            workspace_roots=[Path(r).expanduser() for r in cfg.policy.workspace_roots],
+            env={},
+            cwd=Path(cfg.tools.cwd).expanduser() if cfg.tools.cwd else Path.cwd(),
+            timeout_s=cfg.tools.timeout_s,
+        )
         registry = default_registry(ctx)
     browser = None
     launcher = None
-    if (cfg.browser.enabled if want_browser is None else want_browser):
+    if cfg.browser.enabled if want_browser is None else want_browser:
         from ..browser.launcher import BrowserLauncher
         from ..browser.session import BrowserSession
 
-        launcher = BrowserLauncher(cfg.browser.binary, headless=cfg.browser.headless, window_size=(cfg.browser.window_width, cfg.browser.window_height), authorizer=policy.authorize)
+        launcher = BrowserLauncher(
+            cfg.browser.binary,
+            headless=cfg.browser.headless,
+            window_size=(cfg.browser.window_width, cfg.browser.window_height),
+            authorizer=policy.authorize,
+        )
         launched = await launcher.launch()
         browser = await BrowserSession.create(launched, authorizer=policy.authorize)
-        app_ids = ["brave-browser", "chromium", "Chromium", "Brave-browser", "google-chrome", "microsoft-edge"]
+        app_ids = [
+            "brave-browser",
+            "chromium",
+            "Chromium",
+            "Brave-browser",
+            "google-chrome",
+            "microsoft-edge",
+        ]
         with contextlib.suppress(Exception):
             hint = await browser.window_hint()
             prefix = getattr(hint, "title_prefix", None)
@@ -228,16 +274,48 @@ async def build_stack(cfg: AgentConfig, *, confirmation: Any | None = None, want
         input_backend=input_backend,
         registry=registry,
         runtime_cfg=cfg.runtime,
-        terminal_app_ids=frozenset(cfg.policy.terminal_app_ids) if cfg.policy.terminal_app_ids else None,
+        terminal_app_ids=frozenset(cfg.policy.terminal_app_ids)
+        if cfg.policy.terminal_app_ids
+        else None,
         browser=browser,
-        default_observe=ObserveOptions(monitor=monitor_name, max_dimension=cfg.display.max_dimension, include_cursor=cfg.display.include_cursor),
+        default_observe=ObserveOptions(
+            monitor=monitor_name,
+            max_dimension=cfg.display.max_dimension,
+            include_cursor=cfg.display.include_cursor,
+        ),
     )
-    return AgentStack(cfg=cfg, backend=backend, observer=observer, input=input_backend, policy=policy, audit=audit, killswitch=ks, takeover=takeover, registry=registry, router=router, headless=headless, _browser_launcher=launcher, notes=notes)
+    return AgentStack(
+        cfg=cfg,
+        backend=backend,
+        observer=observer,
+        input=input_backend,
+        policy=policy,
+        audit=audit,
+        killswitch=ks,
+        takeover=takeover,
+        registry=registry,
+        router=router,
+        headless=headless,
+        _browser_launcher=launcher,
+        notes=notes,
+    )
 
 
 def configure_logging(verbose: bool = False) -> None:
     """Logs go to stderr only — stdout is the MCP transport."""
-    logging.basicConfig(stream=sys.stderr, level=logging.DEBUG if verbose else logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    logging.basicConfig(
+        stream=sys.stderr,
+        level=logging.DEBUG if verbose else logging.INFO,
+        format="%(asctime)s %(name)s %(levelname)s %(message)s",
+    )
 
 
-__all__ = ["AgentStack", "BootstrapError", "CompositorError", "Point", "build_stack", "configure_logging", "detect_compositor"]
+__all__ = [
+    "AgentStack",
+    "BootstrapError",
+    "CompositorError",
+    "Point",
+    "build_stack",
+    "configure_logging",
+    "detect_compositor",
+]

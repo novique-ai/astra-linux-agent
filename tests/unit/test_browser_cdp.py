@@ -56,8 +56,7 @@ def test_frame_length_boundaries_round_trip(size: int) -> None:
 def test_masking_uses_supplied_key() -> None:
     encoded = encode_frame(b"hello", masking_key=b"\x01\x02\x03\x04")
     assert encoded[-5:] == bytes(
-        value ^ b"\x01\x02\x03\x04"[index % 4]
-        for index, value in enumerate(b"hello")
+        value ^ b"\x01\x02\x03\x04"[index % 4] for index, value in enumerate(b"hello")
     )
     frame, _ = decode_frame(encoded)
     assert frame.payload == b"hello"
@@ -162,9 +161,7 @@ def test_cdp_error_redacts_websocket_capability_url() -> None:
     assert "redacted WebSocket endpoint" in str(error)
 
 
-async def _websocket_cdp_server(
-    reader: asyncio.StreamReader, writer: asyncio.StreamWriter
-) -> None:
+async def _websocket_cdp_server(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
     try:
         request = await reader.readuntil(b"\r\n\r\n")
         headers = {}

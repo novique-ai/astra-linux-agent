@@ -65,9 +65,7 @@ def test_cross_lane_destructive_command_has_identical_policy(tmp_path: Path) -> 
     intents = [
         Intent("shell.run", Lane.SHELL, details={"argv": ["rm", "-rf", str(target)]}),
         infer_from_typed_text(f"rm -rf {target}\n", "kitty", "~"),
-        infer_from_keypress(
-            ["Return"], "kitty", "~", pending_text=f"rm -rf {target}"
-        ),
+        infer_from_keypress(["Return"], "kitty", "~", pending_text=f"rm -rf {target}"),
     ]
 
     verdicts = [engine.evaluate(intent) for intent in intents]

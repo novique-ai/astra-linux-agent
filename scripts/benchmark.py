@@ -44,19 +44,64 @@ async def main(a: argparse.Namespace) -> None:
             out.append((time.monotonic() - t) * 1000)
         return out
 
-    rows.append(stats("hyprland IPC `j/monitors`", await timed(lambda: be.ipc.request_json("monitors"), a.samples)))
-    rows.append(stats("hyprland IPC `j/clients`", await timed(lambda: be.ipc.request_json("clients"), a.samples)))
-    rows.append(stats("structured observe (no pixels)", await timed(lambda: obs.observe(ObserveOptions(monitor=mon.name, include_frame=False)), a.samples)))
-    rows.append(stats(f"grim {mon.name} native {mon.pixel_width}x{mon.pixel_height} (png level 1)", await timed(lambda: cap.capture_monitor(mon), max(3, a.samples // 2))))
-    rows.append(stats(f"grim {mon.name} logical scale 1 ({int(mon.logical.width)}x{int(mon.logical.height)})", await timed(lambda: cap.capture_monitor(mon, scale=1.0), max(3, a.samples // 2))))
-    rows.append(stats("observe() with frame, max_dimension=1400", await timed(lambda: obs.observe(ObserveOptions(monitor=mon.name, max_dimension=1400)), max(3, a.samples // 2))))
-    rows.append(stats("wait_stable (idle desktop, quiet 200 ms)", await timed(lambda: obs.wait_stable(timeout=2.0, quiet_ms=200, monitor=mon.name), 5)))
+    rows.append(
+        stats(
+            "hyprland IPC `j/monitors`",
+            await timed(lambda: be.ipc.request_json("monitors"), a.samples),
+        )
+    )
+    rows.append(
+        stats(
+            "hyprland IPC `j/clients`",
+            await timed(lambda: be.ipc.request_json("clients"), a.samples),
+        )
+    )
+    rows.append(
+        stats(
+            "structured observe (no pixels)",
+            await timed(
+                lambda: obs.observe(ObserveOptions(monitor=mon.name, include_frame=False)),
+                a.samples,
+            ),
+        )
+    )
+    rows.append(
+        stats(
+            f"grim {mon.name} native {mon.pixel_width}x{mon.pixel_height} (png level 1)",
+            await timed(lambda: cap.capture_monitor(mon), max(3, a.samples // 2)),
+        )
+    )
+    rows.append(
+        stats(
+            f"grim {mon.name} logical scale 1 ({int(mon.logical.width)}x{int(mon.logical.height)})",
+            await timed(lambda: cap.capture_monitor(mon, scale=1.0), max(3, a.samples // 2)),
+        )
+    )
+    rows.append(
+        stats(
+            "observe() with frame, max_dimension=1400",
+            await timed(
+                lambda: obs.observe(ObserveOptions(monitor=mon.name, max_dimension=1400)),
+                max(3, a.samples // 2),
+            ),
+        )
+    )
+    rows.append(
+        stats(
+            "wait_stable (idle desktop, quiet 200 ms)",
+            await timed(lambda: obs.wait_stable(timeout=2.0, quiet_ms=200, monitor=mon.name), 5),
+        )
+    )
 
     # event round trip: dispatch a harmless custom event and time its arrival on socket2
     async def event_rt() -> None:
         exp = await be.expect("custom", data="astra-bench")
-        await be.ipc.request("dispatch event astra-bench") if not await be.ipc.uses_lua_parser() else be.ipc.lua('hl.dispatch(hl.dsp.event("astra-bench"))')
-        await exp.wait(2.0)
+        if await be.ipc.uses_lua_parser():
+            await be.ipc.lua('hl.dispatch(hl.dsp.event("astra-bench"))')
+        else:
+            await be.ipc.request("dispatch event astra-bench")
+        if await exp.wait(2.0) is None:
+            raise RuntimeError("custom event not received")
 
     with_events = await timed(event_rt, a.samples)
     rows.append(stats("compositor event round trip (dispatch → socket2)", with_events))
@@ -81,6 +126,13 @@ async def main(a: argparse.Namespace) -> None:
             vp.move_to(t.x, t.y, t.x_extent, t.y_extent)
             got = (await be.cursor()).position
             lat.append((time.monotonic() - t0) * 1000)
+            if got != t.global_point:
+                await asyncio.sleep(0.02)
+                again = (await be.cursor()).position
+                print(
+                    f"  miss: target={t.global_point} got={got} after-20ms={again} rel=({t.x},{t.y}) extent=({t.x_extent},{t.y_extent})"
+                )
+                got = again
             hits += got == t.global_point
         rows.append(stats("pointer move + IPC readback", lat))
         rows.append(f"| pointer placement exact | {a.samples} | {hits}/{a.samples} exact | | | |")

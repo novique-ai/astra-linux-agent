@@ -68,8 +68,7 @@ class PolicyEngine:
 
         rule = self.rules.find(intent)
         explanation = (
-            f"{rule.decision.value.upper()} at {rule.level.name}: {rule.reason} "
-            f"(rule {rule.id})"
+            f"{rule.decision.value.upper()} at {rule.level.name}: {rule.reason} (rule {rule.id})"
         )
         return PolicyVerdict(
             decision=rule.decision,
@@ -99,7 +98,9 @@ class PolicyEngine:
                 reason=stop_reason,
                 explanation=f"DENY: {stop_reason}; human control takes precedence",
             )
-            await self._audit(verdict, "dry_run" if dry_run else "stopped", started, event="killswitch")
+            await self._audit(
+                verdict, "dry_run" if dry_run else "stopped", started, event="killswitch"
+            )
             return verdict
 
         rule = self.rules.by_id(verdict.rule_id)
@@ -225,7 +226,9 @@ class PolicyEngine:
                 continue
             if not fnmatch.fnmatchcase(intent.action, grant.action_glob):
                 continue
-            if grant.resource_glob != "*" and not fnmatch.fnmatchcase(resource, grant.resource_glob):
+            if grant.resource_glob != "*" and not fnmatch.fnmatchcase(
+                resource, grant.resource_glob
+            ):
                 continue
             return grant
         return None

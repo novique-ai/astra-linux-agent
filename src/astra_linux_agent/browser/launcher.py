@@ -37,9 +37,7 @@ BROWSER_CANDIDATES = (
     "google-chrome-stable",
     "microsoft-edge",
 )
-Authorizer = Callable[
-    [Intent], PolicyVerdict | Awaitable[PolicyVerdict | None] | None
-]
+Authorizer = Callable[[Intent], PolicyVerdict | Awaitable[PolicyVerdict | None] | None]
 
 
 def reserve_ephemeral_port() -> int:
@@ -175,7 +173,9 @@ class BrowserLauncher:
             "--user-data-dir",
             "--password-store",
         )
-        if any(arg == name or arg.startswith(f"{name}=") for arg in extra_args for name in protected):
+        if any(
+            arg == name or arg.startswith(f"{name}=") for arg in extra_args for name in protected
+        ):
             raise ValueError("extra_args may not override browser isolation or CDP security flags")
         self.browser_path = browser_path
         self.headless = headless
@@ -251,9 +251,7 @@ class BrowserLauncher:
                 raise BrowserLaunchError("could not start the browser process") from exc
             raise
 
-    async def _wait_until_ready(
-        self, process: asyncio.subprocess.Process, port: int
-    ) -> str:
+    async def _wait_until_ready(self, process: asyncio.subprocess.Process, port: int) -> str:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self.startup_timeout
         base_url = f"http://127.0.0.1:{port}"

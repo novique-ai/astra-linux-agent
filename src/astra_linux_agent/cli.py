@@ -89,7 +89,11 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         print(f"  {mark}  {label}" + (f": {detail}" if detail else ""))
 
     print(f"astra-linux-agent {__version__} doctor")
-    row(os.environ.get("XDG_SESSION_TYPE") == "wayland" or bool(os.environ.get("WAYLAND_DISPLAY")), "Wayland session", os.environ.get("WAYLAND_DISPLAY", "WAYLAND_DISPLAY unset"))
+    row(
+        os.environ.get("XDG_SESSION_TYPE") == "wayland" or bool(os.environ.get("WAYLAND_DISPLAY")),
+        "Wayland session",
+        os.environ.get("WAYLAND_DISPLAY", "WAYLAND_DISPLAY unset"),
+    )
     comp = detect_compositor()
     row(comp == "hyprland", "compositor", comp)
     if comp == "hyprland":
@@ -102,7 +106,14 @@ def cmd_doctor(args: argparse.Namespace) -> int:
                 mons = await be.monitors()
                 lua = await be.ipc.uses_lua_parser()
                 await be.aclose()
-                return f"Hyprland {v}, {len(mons)} monitor(s): " + ", ".join(f"{m.name} {int(m.logical.width)}x{int(m.logical.height)}@{m.scale:g}" for m in mons) + f" (config parser: {'lua' if lua else 'classic'})"
+                return (
+                    f"Hyprland {v}, {len(mons)} monitor(s): "
+                    + ", ".join(
+                        f"{m.name} {int(m.logical.width)}x{int(m.logical.height)}@{m.scale:g}"
+                        for m in mons
+                    )
+                    + f" (config parser: {'lua' if lua else 'classic'})"
+                )
 
             row(True, "Hyprland IPC", asyncio.run(probe()))
         except Exception as e:  # pragma: no cover - live only
@@ -110,39 +121,77 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     for tool, why in (("grim", "screenshots"), ("wl-copy", "clipboard"), ("wl-paste", "clipboard")):
         row(bool(shutil.which(tool)), f"{tool} ({why})", shutil.which(tool) or "not found")
     for tool in ("wtype", "ydotool"):
-        row(None if not shutil.which(tool) else True, f"{tool} (optional input fallback)", shutil.which(tool) or "not installed")
+        row(
+            None if not shutil.which(tool) else True,
+            f"{tool} (optional input fallback)",
+            shutil.which(tool) or "not installed",
+        )
     try:
         from .desktop.wayland import WaylandClient
 
         with WaylandClient.connect() as wl:
             vp = wl.find_global("zwlr_virtual_pointer_manager_v1")
             vk = wl.find_global("zwp_virtual_keyboard_manager_v1")
-            row(vp is not None, "zwlr_virtual_pointer_manager_v1 (unprivileged pointer)", f"v{vp.version}" if vp else "not advertised")
-            row(vk is not None, "zwp_virtual_keyboard_manager_v1 (unprivileged keyboard)", f"v{vk.version}" if vk else "not advertised")
+            row(
+                vp is not None,
+                "zwlr_virtual_pointer_manager_v1 (unprivileged pointer)",
+                f"v{vp.version}" if vp else "not advertised",
+            )
+            row(
+                vk is not None,
+                "zwp_virtual_keyboard_manager_v1 (unprivileged keyboard)",
+                f"v{vk.version}" if vk else "not advertised",
+            )
             row(True, "wl_outputs", ", ".join(o.connector or "?" for o in wl.outputs.values()))
     except Exception as e:  # pragma: no cover - live only
         row(False, "Wayland connection", str(e))
     codex = shutil.which("codex")
-    row(bool(codex), "codex CLI", codex or "not found — install Codex and run `codex login` (Sign in with ChatGPT)")
+    row(
+        bool(codex),
+        "codex CLI",
+        codex or "not found — install Codex and run `codex login` (Sign in with ChatGPT)",
+    )
     if codex:
         try:
-            st = subprocess.run([codex, "login", "status"], capture_output=True, text=True, timeout=20)
+            st = subprocess.run(
+                [codex, "login", "status"], capture_output=True, text=True, timeout=20
+            )
             text = (st.stdout + st.stderr).strip()
-            row("chatgpt" in text.lower(), "codex auth", text.splitlines()[0] if text else "unknown")
+            row(
+                "chatgpt" in text.lower(), "codex auth", text.splitlines()[0] if text else "unknown"
+            )
         except Exception as e:  # pragma: no cover
             row(None, "codex auth", str(e))
         try:
             lst = subprocess.run([codex, "mcp", "list"], capture_output=True, text=True, timeout=20)
             registered = "astra" in lst.stdout
-            row(True if registered else None, "codex MCP registration", "registered" if registered else "run `astra-agent codex install`")
+            row(
+                True if registered else None,
+                "codex MCP registration",
+                "registered" if registered else "run `astra-agent codex install`",
+            )
         except Exception:  # pragma: no cover
             pass
     for d in ("hyprmoncfgd", "kanshi"):
         if _proc(d):
-            row(None, f"monitor-profile daemon {d}", "running — headless output mode needs it paused (see docs/headless.md)")
-    row(True if not os.environ.get("OPENAI_API_KEY") else None, "no OPENAI_API_KEY in environment", "this project never uses the OpenAI API")
+            row(
+                None,
+                f"monitor-profile daemon {d}",
+                "running — headless output mode needs it paused (see docs/headless.md)",
+            )
+    row(
+        True if not os.environ.get("OPENAI_API_KEY") else None,
+        "no OPENAI_API_KEY in environment",
+        "this project never uses the OpenAI API",
+    )
     p = default_config_path()
-    row(True if p.exists() else None, "config file", str(p) if p.exists() else f"{p} (missing; defaults = observe-only). `astra-agent config init`")
+    row(
+        True if p.exists() else None,
+        "config file",
+        str(p)
+        if p.exists()
+        else f"{p} (missing; defaults = observe-only). `astra-agent config init`",
+    )
     print("result:", "OK" if ok else "PROBLEMS FOUND")
     return 0 if ok else 1
 
@@ -168,11 +217,18 @@ def cmd_observe(args: argparse.Namespace) -> int:
     async def main() -> int:
         stack = await build_stack(cfg)
         try:
-            opts = ObserveOptions(monitor=cfg.display.monitor, max_dimension=cfg.display.max_dimension, include_frame=bool(args.out))
+            opts = ObserveOptions(
+                monitor=cfg.display.monitor,
+                max_dimension=cfg.display.max_dimension,
+                include_frame=bool(args.out),
+            )
             obs = await stack.observer.observe(opts)
             if args.out and obs.frame:
                 Path(args.out).write_bytes(obs.frame.png)
-                print(f"wrote {args.out} ({obs.frame.image_width}x{obs.frame.image_height})", file=sys.stderr)
+                print(
+                    f"wrote {args.out} ({obs.frame.image_width}x{obs.frame.image_height})",
+                    file=sys.stderr,
+                )
             print(json.dumps(obs.to_model_json(), indent=None if args.compact else 2))
         finally:
             await stack.aclose()
@@ -187,7 +243,9 @@ def cmd_stop(args: argparse.Namespace) -> int:
     p = cfg.stop_file()
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(args.reason or "manual stop\n")
-    print(f"EMERGENCY STOP engaged ({p}). All non-observe actions are denied until `astra-agent resume`.")
+    print(
+        f"EMERGENCY STOP engaged ({p}). All non-observe actions are denied until `astra-agent resume`."
+    )
     return 0
 
 
@@ -223,7 +281,15 @@ def cmd_headless(args: argparse.Namespace) -> int:
                 mon = await ensure_headless(cfg, be, notes)
                 print("\n".join(notes) or f"output {mon.name if mon else '?'} ready")
                 if mon:
-                    print(json.dumps({"name": mon.name, "logical": list(mon.logical.as_int_tuple()), "workspace": mon.active_workspace_id}))
+                    print(
+                        json.dumps(
+                            {
+                                "name": mon.name,
+                                "logical": list(mon.logical.as_int_tuple()),
+                                "workspace": mon.active_workspace_id,
+                            }
+                        )
+                    )
             else:
                 await be.remove_virtual_output(cfg.display.headless.name)
                 print(f"removed output {cfg.display.headless.name}")
@@ -240,17 +306,43 @@ def cmd_policy(args: argparse.Namespace) -> int:
 
     cfg = _cfg(args)
     roots: list[str | Path] = [str(Path(r).expanduser()) for r in cfg.policy.workspace_roots]
-    rules = RuleSet.from_toml(Path(cfg.policy.rules_file).expanduser(), workspace_roots=roots) if cfg.policy.rules_file else RuleSet.default(workspace_roots=roots)
+    rules = (
+        RuleSet.from_toml(Path(cfg.policy.rules_file).expanduser(), workspace_roots=roots)
+        if cfg.policy.rules_file
+        else RuleSet.default(workspace_roots=roots)
+    )
     if args.typed is not None:
         intent = infer_from_typed_text(args.typed, args.app or "kitty", args.title or "~")
     elif args.shell is not None:
         import shlex
 
-        intent = Intent("shell.run", Lane.SHELL, details={"argv": shlex.split(args.shell), "commands": [shlex.split(args.shell)]}, raw=args.shell)
+        intent = Intent(
+            "shell.run",
+            Lane.SHELL,
+            details={"argv": shlex.split(args.shell), "commands": [shlex.split(args.shell)]},
+            raw=args.shell,
+        )
     else:
         intent = Intent(args.action, Lane(args.lane), args.resource, {})
     rule = rules.find(intent)
-    print(json.dumps({"intent": {"action": intent.action, "lane": intent.lane.value, "resource": intent.resource, "details": intent.details}, "rule": rule.id, "level": int(rule.level), "decision": rule.decision.value, "never_grantable": getattr(rule, "never_grantable", False)}, indent=2, default=str))
+    print(
+        json.dumps(
+            {
+                "intent": {
+                    "action": intent.action,
+                    "lane": intent.lane.value,
+                    "resource": intent.resource,
+                    "details": intent.details,
+                },
+                "rule": rule.id,
+                "level": int(rule.level),
+                "decision": rule.decision.value,
+                "never_grantable": getattr(rule, "never_grantable", False),
+            },
+            indent=2,
+            default=str,
+        )
+    )
     return 0
 
 
@@ -269,19 +361,28 @@ def cmd_codex(args: argparse.Namespace) -> int:
     cfg = _cfg(args)
     codex = shutil.which("codex")
     if not codex:
-        sys.exit("codex CLI not found. Install Codex, then `codex login` and choose Sign in with ChatGPT.")
+        sys.exit(
+            "codex CLI not found. Install Codex, then `codex login` and choose Sign in with ChatGPT."
+        )
     name = cfg.codex.server_name
-    exe = shutil.which("astra-agent") or sys.argv[0]
+    exe = (
+        str(Path(sys.argv[0]).resolve())
+        if Path(sys.argv[0]).exists()
+        else (shutil.which("astra-agent") or "astra-agent")
+    )
     if args.action == "install":
-        argv = [codex, "mcp", "add", name, "--", exe, "mcp"]
+        argv = [codex, "mcp", "add", name, "--", exe]
         if args.config:
-            argv += ["--config", args.config]
+            argv += ["--config", str(Path(args.config).resolve())]
+        argv.append("mcp")
         print("+", " ".join(argv))
         r = subprocess.run(argv)
         if r.returncode != 0:
             return r.returncode
         _set_codex_approval_mode(name, cfg.codex.approval_mode)
-        print(f"registered MCP server '{name}' (approval mode: {cfg.codex.approval_mode}). Start `codex` and ask Astra to use it.")
+        print(
+            f"registered MCP server '{name}' (approval mode: {cfg.codex.approval_mode}). Start `codex` and ask Astra to use it."
+        )
         print("For non-interactive runs use: codex exec --approve-for-me ...")
         return 0
     if args.action == "uninstall":
@@ -297,7 +398,9 @@ def _set_codex_approval_mode(name: str, mode: str) -> None:
     text = path.read_text()
     import re
 
-    header = re.search(rf'^\[mcp_servers\.(?:"{re.escape(name)}"|{re.escape(name)})\]\n', text, re.M)
+    header = re.search(
+        rf'^\[mcp_servers\.(?:"{re.escape(name)}"|{re.escape(name)})\]\n', text, re.M
+    )
     if not header:
         return
     end = text.find("\n[", header.end())
@@ -316,7 +419,9 @@ def cmd_testsurface(args: argparse.Namespace) -> int:
     try:
         from testsurface.server import serve
     except ImportError:
-        sys.exit("the synthetic test surface ships with the source tree (testsurface/); run from a checkout")
+        sys.exit(
+            "the synthetic test surface ships with the source tree (testsurface/); run from a checkout"
+        )
     server, url = serve(host="127.0.0.1", port=args.port)
     print(url, flush=True)
     with contextlib.suppress(KeyboardInterrupt):
@@ -326,7 +431,10 @@ def cmd_testsurface(args: argparse.Namespace) -> int:
 
 # ----------------------------------------------------------------------------- main
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="astra-agent", description="Linux computer-use capability layer for GPT-6 Astra via ChatGPT-authenticated Codex (MCP).")
+    p = argparse.ArgumentParser(
+        prog="astra-agent",
+        description="Linux computer-use capability layer for GPT-6 Astra via ChatGPT-authenticated Codex (MCP).",
+    )
     p.add_argument("--config", help="config.toml path (default: XDG config)")
     p.add_argument("--version", action="version", version=f"astra-linux-agent {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -340,7 +448,9 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("doctor", help="check the environment")
     s.set_defaults(fn=cmd_doctor)
 
-    s = sub.add_parser("observe", help="print structured desktop state (and optionally save a screenshot)")
+    s = sub.add_parser(
+        "observe", help="print structured desktop state (and optionally save a screenshot)"
+    )
     s.add_argument("--monitor")
     s.add_argument("--out", help="write the screenshot PNG here")
     s.add_argument("--compact", action="store_true")

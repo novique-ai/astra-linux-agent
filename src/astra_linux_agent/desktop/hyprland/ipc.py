@@ -103,7 +103,13 @@ class EventWatch:
 
 
 class HyprlandIPC:
-    def __init__(self, signature: str | None = None, runtime_dir: Path | None = None, *, request_timeout: float = 5.0) -> None:
+    def __init__(
+        self,
+        signature: str | None = None,
+        runtime_dir: Path | None = None,
+        *,
+        request_timeout: float = 5.0,
+    ) -> None:
         self.runtime_dir = runtime_dir or _runtime_dir()
         self.signature = signature or discover_signature(self.runtime_dir)
         base = self.runtime_dir / "hypr" / self.signature
@@ -174,7 +180,9 @@ class HyprlandIPC:
 
     async def dispatch_lua(self, dispatcher_expr: str) -> None:
         """Execute a ``hl.dsp.*`` dispatcher expression and check ``.ok``."""
-        reply = await self.lua(f"local r = hl.dispatch({dispatcher_expr}) return tostring(r and r.ok)")
+        reply = await self.lua(
+            f"local r = hl.dispatch({dispatcher_expr}) return tostring(r and r.ok)"
+        )
         if reply != "true":
             raise HyprlandError(f"dispatch {dispatcher_expr!r} failed: {reply[:200]}")
 
@@ -207,7 +215,9 @@ class HyprlandIPC:
                     name, sep, data = text.partition(">>")
                     if not sep:
                         continue
-                    ev = HyprEvent(name=name, data=data, ts=time.monotonic(), fields=data.split(","))
+                    ev = HyprEvent(
+                        name=name, data=data, ts=time.monotonic(), fields=data.split(",")
+                    )
                     for q in list(self._subscribers):
                         with contextlib.suppress(asyncio.QueueFull):
                             q.put_nowait(ev)

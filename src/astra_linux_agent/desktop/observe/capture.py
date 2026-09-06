@@ -39,15 +39,23 @@ class CaptureBackend(abc.ABC):
     name: str = "abstract"
 
     @abc.abstractmethod
-    async def capture_monitor(self, monitor: Monitor, *, scale: float | None = None, cursor: bool = True) -> CaptureFrame: ...
+    async def capture_monitor(
+        self, monitor: Monitor, *, scale: float | None = None, cursor: bool = True
+    ) -> CaptureFrame: ...
 
     @abc.abstractmethod
-    async def capture_region(self, rect: Rect, *, scale: float = 1.0, cursor: bool = True) -> CaptureFrame: ...
+    async def capture_region(
+        self, rect: Rect, *, scale: float = 1.0, cursor: bool = True
+    ) -> CaptureFrame: ...
 
-    async def capture_window(self, window: Window, monitor: Monitor, *, scale: float | None = None, cursor: bool = True) -> CaptureFrame:
+    async def capture_window(
+        self, window: Window, monitor: Monitor, *, scale: float | None = None, cursor: bool = True
+    ) -> CaptureFrame:
         """Default: a region capture clipped to the window's monitor."""
         clip = window.rect.intersection(monitor.logical) or window.rect
-        frame = await self.capture_region(clip, scale=monitor.scale if scale is None else scale, cursor=cursor)
+        frame = await self.capture_region(
+            clip, scale=monitor.scale if scale is None else scale, cursor=cursor
+        )
         return CaptureFrame(
             png=frame.png,
             image_width=frame.image_width,
@@ -65,10 +73,14 @@ class CaptureBackend(abc.ABC):
 class GrimCapture(CaptureBackend):
     name = "grim"
 
-    def __init__(self, binary: str | None = None, *, png_compression: int = 1, timeout: float = 10.0) -> None:
+    def __init__(
+        self, binary: str | None = None, *, png_compression: int = 1, timeout: float = 10.0
+    ) -> None:
         found = binary or shutil.which("grim")
         if not found:
-            raise CaptureError("grim not found on PATH; install it or configure another capture backend")
+            raise CaptureError(
+                "grim not found on PATH; install it or configure another capture backend"
+            )
         self.binary: str = found
         self.png_compression = max(0, min(9, png_compression))
         self.timeout = timeout
@@ -83,7 +95,9 @@ class GrimCapture(CaptureBackend):
             proc.kill()
             raise CaptureError("grim timed out") from e
         if proc.returncode != 0:
-            raise CaptureError(f"grim failed ({proc.returncode}): {err.decode(errors='replace').strip()[:300]}")
+            raise CaptureError(
+                f"grim failed ({proc.returncode}): {err.decode(errors='replace').strip()[:300]}"
+            )
         return out
 
     def _common(self, scale: float, cursor: bool) -> list[str]:
@@ -92,7 +106,9 @@ class GrimCapture(CaptureBackend):
             args.append("-c")
         return args
 
-    async def capture_monitor(self, monitor: Monitor, *, scale: float | None = None, cursor: bool = True) -> CaptureFrame:
+    async def capture_monitor(
+        self, monitor: Monitor, *, scale: float | None = None, cursor: bool = True
+    ) -> CaptureFrame:
         s = monitor.scale if scale is None else scale
         t0 = time.monotonic()
         png = await self._run(["-o", monitor.name, *self._common(s, cursor)])
@@ -109,7 +125,9 @@ class GrimCapture(CaptureBackend):
             captured_at=t0,
         )
 
-    async def capture_region(self, rect: Rect, *, scale: float = 1.0, cursor: bool = True) -> CaptureFrame:
+    async def capture_region(
+        self, rect: Rect, *, scale: float = 1.0, cursor: bool = True
+    ) -> CaptureFrame:
         x, y, w, h = rect.as_int_tuple()
         if w <= 0 or h <= 0:
             raise CaptureError(f"empty capture region {rect}")

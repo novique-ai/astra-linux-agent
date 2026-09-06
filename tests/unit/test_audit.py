@@ -75,7 +75,9 @@ async def test_concurrent_async_writes_are_valid_jsonl(tmp_path: Path) -> None:
     log = AuditLog(tmp_path / "audit.jsonl")
     await asyncio.gather(
         *(
-            log.record("decision", action=f"action.{index}", outcome="allowed", details={"i": index})
+            log.record(
+                "decision", action=f"action.{index}", outcome="allowed", details={"i": index}
+            )
             for index in range(100)
         )
     )

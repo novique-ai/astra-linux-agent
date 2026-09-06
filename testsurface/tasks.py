@@ -25,20 +25,36 @@ def _number(state: State, key: str) -> int | float:
 
 
 TASKS = [
-    Task("click_once", "Click the blue click target once.", lambda state: _number(state, "click_count") >= 1),
+    Task(
+        "click_once",
+        "Click the blue click target once.",
+        lambda state: _number(state, "click_count") >= 1,
+    ),
     Task(
         "click_three_times",
         "Click the blue click target three times.",
         lambda state: _number(state, "click_count") >= 3,
     ),
-    Task("type_hello", "Type hello into the text field.", lambda state: state.get("text_input") == "hello"),
-    Task("select_third", "Choose Item 3 from the select menu.", lambda state: state.get("selected_item") == "item-3"),
+    Task(
+        "type_hello",
+        "Type hello into the text field.",
+        lambda state: state.get("text_input") == "hello",
+    ),
+    Task(
+        "select_third",
+        "Choose Item 3 from the select menu.",
+        lambda state: state.get("selected_item") == "item-3",
+    ),
     Task(
         "scroll_to_row_50",
         "Scroll the numbered list until row 50 is the first visible row.",
         lambda state: _number(state, "first_visible_row") >= 50,
     ),
-    Task("drag_to_drop_zone", "Drag the orange source into the drop zone.", lambda state: state.get("dropped") is True),
+    Task(
+        "drag_to_drop_zone",
+        "Drag the orange source into the drop zone.",
+        lambda state: state.get("dropped") is True,
+    ),
     Task(
         "open_dialog_and_ok",
         "Open the dialog and confirm it with OK.",

@@ -35,7 +35,6 @@ class CompatObserveOptions(ObserveOptions):
     """Observe options with a dict for router paths that clone via ``__dict__``."""
 
 
-
 def make_monitor(
     name: str = "ASTRA",
     *,
@@ -105,9 +104,12 @@ def make_png(width: int, height: int) -> bytes:
     height = max(1, height)
     header = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
     rows = b"".join(b"\x00" + bytes([row % 251]) * width for row in range(height))
-    return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", header) + _chunk(
-        b"IDAT", zlib.compress(rows)
-    ) + _chunk(b"IEND", b"")
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", header)
+        + _chunk(b"IDAT", zlib.compress(rows))
+        + _chunk(b"IEND", b"")
+    )
 
 
 def make_capture_frame(
@@ -206,8 +208,17 @@ class FakeCompositorBackend(CompositorBackend):
 
     async def active_workspace(self) -> Workspace | None:
         self.calls.append(("active_workspace", None))
-        active_ids = {monitor.active_workspace_id for monitor in self.monitor_state if monitor.focused}
-        return next((workspace for workspace in self.workspace_state if workspace.workspace_id in active_ids), None)
+        active_ids = {
+            monitor.active_workspace_id for monitor in self.monitor_state if monitor.focused
+        }
+        return next(
+            (
+                workspace
+                for workspace in self.workspace_state
+                if workspace.workspace_id in active_ids
+            ),
+            None,
+        )
 
     async def cursor(self) -> CursorState:
         self.calls.append(("cursor", None))
@@ -224,7 +235,9 @@ class FakeCompositorBackend(CompositorBackend):
     async def focus_window(self, handle: str) -> None:
         self.calls.append(("focus_window", handle))
         focused = next(window for window in self.window_state if window.handle == handle)
-        self.window_state = [replace(window, focused=window.handle == handle) for window in self.window_state]
+        self.window_state = [
+            replace(window, focused=window.handle == handle) for window in self.window_state
+        ]
         self.emit(DesktopEvent("window_focused", {"address": focused.native_address}))
 
     async def close_window(self, handle: str) -> None:

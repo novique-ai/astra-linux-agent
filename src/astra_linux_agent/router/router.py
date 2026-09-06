@@ -69,13 +69,22 @@ class ActionOutcome:
         return f"{self.kind}: {state}" + (f" — {self.message}" if self.message else "")
 
     def to_dict(self) -> dict[str, Any]:
-        d: dict[str, Any] = {"action": self.kind, "ok": self.ok, "message": self.message, "duration_ms": round(self.duration_ms, 1)}
+        d: dict[str, Any] = {
+            "action": self.kind,
+            "ok": self.ok,
+            "message": self.message,
+            "duration_ms": round(self.duration_ms, 1),
+        }
         if self.denied:
             d["denied"] = True
         if self.stopped:
             d["stopped"] = True
         if self.verdict is not None:
-            d["policy"] = {"decision": self.verdict.decision.value, "level": int(self.verdict.level), "rule": self.verdict.rule_id}
+            d["policy"] = {
+                "decision": self.verdict.decision.value,
+                "level": int(self.verdict.level),
+                "rule": self.verdict.rule_id,
+            }
         if self.target is not None:
             d["target"] = [int(self.target.x), int(self.target.y)]
         d.update(self.details)
@@ -118,7 +127,9 @@ class CapabilityRouter:
 
     # ------------------------------------------------------------------ observation
     async def observe(self, opts: ObserveOptions | None = None) -> DesktopObservation:
-        obs = await self.observer.observe(opts or replace(self.default_observe, include_frame=False))
+        obs = await self.observer.observe(
+            opts or replace(self.default_observe, include_frame=False)
+        )
         self._detect_human_activity(obs)
         self.last_observation = obs
         return obs
@@ -128,7 +139,9 @@ class CapabilityRouter:
         o = opts or self.default_observe
         if not o.include_frame:
             o = replace(o, include_frame=True)
-        v = await self.policy.authorize(Intent("capture.screenshot", Lane.CAPTURE, o.monitor or o.window, {"target": o.target}))
+        v = await self.policy.authorize(
+            Intent("capture.screenshot", Lane.CAPTURE, o.monitor or o.window, {"target": o.target})
+        )
         if v.decision is not Decision.ALLOW:
             raise RouterError(v.explanation)
         obs = await self.observer.observe(o)
@@ -146,28 +159,63 @@ class CapabilityRouter:
             self._expected_cursor = obs.cursor.position
 
     # ------------------------------------------------------------------ pointer
-    async def pointer(self, kind: ActionKind, x: int, y: int, *, button: str = "left", count: int = 1, dx: int = 0, dy: int = 0, path: Sequence[tuple[int, int]] = ()) -> ActionOutcome:
+    async def pointer(
+        self,
+        kind: ActionKind,
+        x: int,
+        y: int,
+        *,
+        button: str = "left",
+        count: int = 1,
+        dx: int = 0,
+        dy: int = 0,
+        path: Sequence[tuple[int, int]] = (),
+    ) -> ActionOutcome:
         t0 = time.monotonic()
         try:
-            out = await self._pointer(kind, x, y, button=button, count=count, dx=dx, dy=dy, path=path)
+            out = await self._pointer(
+                kind, x, y, button=button, count=count, dx=dx, dy=dy, path=path
+            )
         except EmergencyStopped as e:
-            out = ActionOutcome(kind.value, False, f"emergency stop: {e}", denied=True, stopped=True)
+            out = ActionOutcome(
+                kind.value, False, f"emergency stop: {e}", denied=True, stopped=True
+            )
         except (InputError, CompositorError, CaptureError, RouterError, ValueError) as e:
             out = ActionOutcome(kind.value, False, str(e))
         out.duration_ms = (time.monotonic() - t0) * 1000.0
         return out
 
-    async def _pointer(self, kind: ActionKind, x: int, y: int, *, button: str, count: int, dx: int, dy: int, path: Sequence[tuple[int, int]]) -> ActionOutcome:
+    async def _pointer(
+        self,
+        kind: ActionKind,
+        x: int,
+        y: int,
+        *,
+        button: str,
+        count: int,
+        dx: int,
+        dy: int,
+        path: Sequence[tuple[int, int]],
+    ) -> ActionOutcome:
         if self.input is None:
             return ActionOutcome(kind.value, False, "no input backend configured", denied=True)
         frame = self.last_frame
         if frame is None:
-            return ActionOutcome(kind.value, False, "take a screenshot first: pointer coordinates refer to the last screenshot", denied=True)
+            return ActionOutcome(
+                kind.value,
+                False,
+                "take a screenshot first: pointer coordinates refer to the last screenshot",
+                denied=True,
+            )
         obs = self.last_observation or await self.observe()
         if obs.session.locked:
             return ActionOutcome(kind.value, False, "screen is locked", denied=True)
         mapper = self.observer.mapper()
-        pts = [mapper.image_to_logical(px, py, frame) for px, py in path] if kind is ActionKind.DRAG else []
+        pts = (
+            [mapper.image_to_logical(px, py, frame) for px, py in path]
+            if kind is ActionKind.DRAG
+            else []
+        )
         if kind is ActionKind.DRAG and len(pts) < 2:
             return ActionOutcome(kind.value, False, "drag needs a path of >= 2 points", denied=True)
         p = pts[0] if pts else mapper.image_to_logical(x, y, frame)
@@ -179,7 +227,13 @@ class CapabilityRouter:
             f"input.{kind.value}",
             Lane.INPUT,
             resource=window.handle if window else None,
-            details={"x": int(p.x), "y": int(p.y), "button": button, "app_id": window.app_id if window else None, "monitor": monitor.name if monitor else None},
+            details={
+                "x": int(p.x),
+                "y": int(p.y),
+                "button": button,
+                "app_id": window.app_id if window else None,
+                "monitor": monitor.name if monitor else None,
+            },
         )
         verdict = await self.policy.authorize(intent)
         if verdict.decision is not Decision.ALLOW:
@@ -197,20 +251,33 @@ class CapabilityRouter:
                 await self.input.drag(pts, button=button)
                 tgt = pts[-1]
             else:
-                return ActionOutcome(kind.value, False, f"not a pointer action: {kind.value}", denied=True)
+                return ActionOutcome(
+                    kind.value, False, f"not a pointer action: {kind.value}", denied=True
+                )
         self._expected_cursor = tgt
         if window is not None and kind in (ActionKind.CLICK, ActionKind.DOUBLE_CLICK):
             self._pending_text.pop(window.handle, None)
         await self._settle()
-        return ActionOutcome(kind.value, True, f"at logical ({int(tgt.x)}, {int(tgt.y)})" + (f" in {window.app_id} [{window.handle}]" if window else ""), verdict=verdict, target=tgt)
+        return ActionOutcome(
+            kind.value,
+            True,
+            f"at logical ({int(tgt.x)}, {int(tgt.y)})"
+            + (f" in {window.app_id} [{window.handle}]" if window else ""),
+            verdict=verdict,
+            target=tgt,
+        )
 
     # ------------------------------------------------------------------ keyboard
-    async def keyboard(self, kind: ActionKind, *, text: str = "", keys: Sequence[str] = ()) -> ActionOutcome:
+    async def keyboard(
+        self, kind: ActionKind, *, text: str = "", keys: Sequence[str] = ()
+    ) -> ActionOutcome:
         t0 = time.monotonic()
         try:
             out = await self._keyboard(kind, text=text, keys=list(keys))
         except EmergencyStopped as e:
-            out = ActionOutcome(kind.value, False, f"emergency stop: {e}", denied=True, stopped=True)
+            out = ActionOutcome(
+                kind.value, False, f"emergency stop: {e}", denied=True, stopped=True
+            )
         except (InputError, CompositorError, RouterError, ValueError) as e:
             out = ActionOutcome(kind.value, False, str(e))
         out.duration_ms = (time.monotonic() - t0) * 1000.0
@@ -230,17 +297,26 @@ class CapabilityRouter:
         handle = active.handle if active else "?"
         if kind is ActionKind.TYPE:
             pending = self._pending_text.get(handle, "") + text
-            intent = infer_from_typed_text(pending, app_id, title, terminal_app_ids=self.terminal_app_ids).with_details(typed_now=len(text))
+            intent = infer_from_typed_text(
+                pending, app_id, title, terminal_app_ids=self.terminal_app_ids
+            ).with_details(typed_now=len(text))
             verdict = await self.policy.authorize(intent)
             if verdict.decision is not Decision.ALLOW:
                 return self._denied(kind, verdict)
             await self.input.type_text(text)
             self._pending_text[handle] = "" if ("\n" in text or "\r" in text) else pending
             await self._settle()
-            return ActionOutcome(kind.value, True, f"typed {len(text)} chars into {app_id or 'the focused window'} [{handle}]", verdict=verdict)
+            return ActionOutcome(
+                kind.value,
+                True,
+                f"typed {len(text)} chars into {app_id or 'the focused window'} [{handle}]",
+                verdict=verdict,
+            )
         if kind is ActionKind.KEYPRESS:
             pending = self._pending_text.get(handle, "")
-            intent = infer_from_keypress(keys, app_id, title, pending_text=pending, terminal_app_ids=self.terminal_app_ids)
+            intent = infer_from_keypress(
+                keys, app_id, title, pending_text=pending, terminal_app_ids=self.terminal_app_ids
+            )
             verdict = await self.policy.authorize(intent)
             if verdict.decision is not Decision.ALLOW:
                 return self._denied(kind, verdict)
@@ -249,21 +325,34 @@ class CapabilityRouter:
             if low & (_SUBMIT_KEYS | _CANCEL_KEYS):
                 self._pending_text.pop(handle, None)
             await self._settle()
-            return ActionOutcome(kind.value, True, f"pressed {'+'.join(keys)} in {app_id or 'the focused window'} [{handle}]", verdict=verdict)
+            return ActionOutcome(
+                kind.value,
+                True,
+                f"pressed {'+'.join(keys)} in {app_id or 'the focused window'} [{handle}]",
+                verdict=verdict,
+            )
         return ActionOutcome(kind.value, False, f"not a keyboard action: {kind.value}", denied=True)
 
     def _denied(self, kind: ActionKind, verdict: PolicyVerdict) -> ActionOutcome:
         stopped = self.policy.killswitch.is_engaged or self.policy.human_takeover.is_engaged
-        return ActionOutcome(kind.value, False, verdict.explanation, denied=True, stopped=stopped, verdict=verdict)
+        return ActionOutcome(
+            kind.value, False, verdict.explanation, denied=True, stopped=stopped, verdict=verdict
+        )
 
     async def wait(self, seconds: float) -> ActionOutcome:
         t0 = time.monotonic()
-        reason = await self.observer.wait_stable(timeout=max(0.1, seconds), quiet_ms=self.cfg.quiet_ms)
-        return ActionOutcome("wait", True, f"settled ({reason})", duration_ms=(time.monotonic() - t0) * 1000.0)
+        reason = await self.observer.wait_stable(
+            timeout=max(0.1, seconds), quiet_ms=self.cfg.quiet_ms
+        )
+        return ActionOutcome(
+            "wait", True, f"settled ({reason})", duration_ms=(time.monotonic() - t0) * 1000.0
+        )
 
     async def _settle(self) -> None:
         with contextlib.suppress(Exception):
-            await self.observer.wait_stable(timeout=self.cfg.stability_timeout_s, quiet_ms=self.cfg.quiet_ms)
+            await self.observer.wait_stable(
+                timeout=self.cfg.stability_timeout_s, quiet_ms=self.cfg.quiet_ms
+            )
 
     @contextlib.asynccontextmanager
     async def _browser_lock_if_needed(self, window: Window | None):
@@ -294,9 +383,20 @@ class CapabilityRouter:
             plan: ToolPlan = tool.plan(args)
             verdict = await self._authorized(plan.intent)
             if verdict.decision is not Decision.ALLOW:
-                return {"ok": False, "denied": True, "error": verdict.explanation, "level": int(verdict.level)}
+                return {
+                    "ok": False,
+                    "denied": True,
+                    "error": verdict.explanation,
+                    "level": int(verdict.level),
+                }
             res: ToolResult = await plan.run()
-            return {"ok": res.ok, "data": res.data, "error": res.error, "truncated": res.truncated, "duration_ms": round((time.monotonic() - t0) * 1000, 1)}
+            return {
+                "ok": res.ok,
+                "data": res.data,
+                "error": res.error,
+                "truncated": res.truncated,
+                "duration_ms": round((time.monotonic() - t0) * 1000, 1),
+            }
         except EmergencyStopped as e:
             return {"ok": False, "stopped": True, "error": f"emergency stop: {e}"}
         except ToolArgumentError as e:
@@ -309,8 +409,15 @@ class CapabilityRouter:
                 return w
         raise RouterError(f"no window with handle {handle!r}")
 
-    async def _desktop_verdict(self, action: str, window: Window | None, **details: Any) -> PolicyVerdict:
-        intent = Intent(action, Lane.DESKTOP, window.handle if window else None, {**details, "app_id": window.app_id if window else None})
+    async def _desktop_verdict(
+        self, action: str, window: Window | None, **details: Any
+    ) -> PolicyVerdict:
+        intent = Intent(
+            action,
+            Lane.DESKTOP,
+            window.handle if window else None,
+            {**details, "app_id": window.app_id if window else None},
+        )
         if (why := self.scope.check_window(window)) is not None:
             return PolicyVerdict(Decision.DENY, ConsequenceLevel.LOW, "scope", why, intent, why)
         return await self._authorized(intent)
@@ -353,7 +460,9 @@ class CapabilityRouter:
         obs = await self.observe()
         if (why := self.scope.check_workspace_switch(target, obs.monitors)) is not None:
             return {"ok": False, "denied": True, "error": why}
-        v = await self._authorized(Intent("desktop.switch_workspace", Lane.DESKTOP, str(target), {}))
+        v = await self._authorized(
+            Intent("desktop.switch_workspace", Lane.DESKTOP, str(target), {})
+        )
         if v.decision is not Decision.ALLOW:
             return self._deny(v)
         await self.backend.switch_workspace(int(target) if str(target).isdigit() else str(target))
@@ -366,9 +475,20 @@ class CapabilityRouter:
             raise ToolArgumentError("command is required")
         obs = await self.observe()
         if self.scope.stage == "observe":
-            return {"ok": False, "denied": True, "error": "stage 'observe' permits observation only"}
+            return {
+                "ok": False,
+                "denied": True,
+                "error": "stage 'observe' permits observation only",
+            }
         ws = self.scope.launch_workspace(obs.monitors)
-        v = await self._authorized(Intent("desktop.launch", Lane.DESKTOP, command.split()[0], {"command": command, "workspace": ws}))
+        v = await self._authorized(
+            Intent(
+                "desktop.launch",
+                Lane.DESKTOP,
+                command.split()[0],
+                {"command": command, "workspace": ws},
+            )
+        )
         if v.decision is not Decision.ALLOW:
             return self._deny(v)
         before = {w.handle for w in obs.windows}
@@ -377,7 +497,15 @@ class CapabilityRouter:
         ev = await exp.wait(8.0) if exp else None
         await self._settle()
         new = [w for w in await self.backend.windows() if w.handle not in before]
-        return {"ok": True, "launched": command, "workspace": ws, "new_windows": [{"handle": w.handle, "app_id": w.app_id, "title": w.title} for w in new], "event_confirmed": bool(ev)}
+        return {
+            "ok": True,
+            "launched": command,
+            "workspace": ws,
+            "new_windows": [
+                {"handle": w.handle, "app_id": w.app_id, "title": w.title} for w in new
+            ],
+            "event_confirmed": bool(ev),
+        }
 
     async def desktop_move(self, handle: str, x: int, y: int) -> dict[str, Any]:
         w = await self._window(handle)
@@ -407,11 +535,15 @@ class CapabilityRouter:
         return {"ok": True}
 
     async def desktop_wait_stable(self, timeout_s: float) -> dict[str, Any]:
-        reason = await self.observer.wait_stable(timeout=float(timeout_s), quiet_ms=self.cfg.quiet_ms)
+        reason = await self.observer.wait_stable(
+            timeout=float(timeout_s), quiet_ms=self.cfg.quiet_ms
+        )
         return {"ok": True, "reason": reason}
 
     # ------------------------------------------------------------------ browser tools
-    async def browser_call(self, action: str, resource: str | None, details: dict[str, Any], fn: Any) -> dict[str, Any]:
+    async def browser_call(
+        self, action: str, resource: str | None, details: dict[str, Any], fn: Any
+    ) -> dict[str, Any]:
         if self.browser is None:
             return {"ok": False, "error": "browser lane not enabled"}
         v = await self._authorized(Intent(action, Lane.BROWSER, resource, details))
@@ -431,8 +563,16 @@ class CapabilityRouter:
             "emergency_stop": ks.is_engaged,
             "human_takeover": ht.is_engaged,
             "input_backend": self.input.name if self.input else None,
-            "grants": [g.__dict__ if hasattr(g, "__dict__") else str(g) for g in self.policy.list_grants()],
-            "last_screenshot": None if self.last_frame is None else {"target": self.last_frame.target, "monitor": self.last_frame.monitor_name, "size": [self.last_frame.transmitted_width, self.last_frame.transmitted_height]},
+            "grants": [
+                g.__dict__ if hasattr(g, "__dict__") else str(g) for g in self.policy.list_grants()
+            ],
+            "last_screenshot": None
+            if self.last_frame is None
+            else {
+                "target": self.last_frame.target,
+                "monitor": self.last_frame.monitor_name,
+                "size": [self.last_frame.transmitted_width, self.last_frame.transmitted_height],
+            },
         }
 
 

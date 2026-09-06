@@ -96,14 +96,24 @@ class CompositorBackend(abc.ABC):
     async def switch_workspace(self, workspace: int | str) -> None: ...
 
     @abc.abstractmethod
-    async def launch(self, command: str, *, workspace: int | str | None = None, silent: bool = True) -> None: ...
+    async def launch(
+        self, command: str, *, workspace: int | str | None = None, silent: bool = True
+    ) -> None: ...
 
     @abc.abstractmethod
     async def move_cursor(self, to: Point) -> None: ...
 
     # -- outputs -------------------------------------------------------------------
     @abc.abstractmethod
-    async def create_virtual_output(self, name: str, width: int, height: int, *, scale: float = 1.0, position: Point | None = None) -> Monitor: ...
+    async def create_virtual_output(
+        self,
+        name: str,
+        width: int,
+        height: int,
+        *,
+        scale: float = 1.0,
+        position: Point | None = None,
+    ) -> Monitor: ...
 
     @abc.abstractmethod
     async def remove_virtual_output(self, name: str) -> None: ...

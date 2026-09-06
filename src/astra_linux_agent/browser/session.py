@@ -33,9 +33,7 @@ from .errors import (
 )
 from .launcher import LaunchedBrowser
 
-Authorizer = Callable[
-    [Intent], PolicyVerdict | Awaitable[PolicyVerdict | None] | None
-]
+Authorizer = Callable[[Intent], PolicyVerdict | Awaitable[PolicyVerdict | None] | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -266,9 +264,7 @@ class BrowserSession:
             name = _normalise_key(parts[-1])
             code = _key_code(name)
             text = name if len(name) == 1 and not modifiers & 7 else ""
-            await self._dispatch_key(
-                "keyDown", name, code=code, modifiers=modifiers, text=text
-            )
+            await self._dispatch_key("keyDown", name, code=code, modifiers=modifiers, text=text)
             await self._dispatch_key("keyUp", name, code=code, modifiers=modifiers)
 
     async def read_text(self, selector: str | None = None, *, max_chars: int = 100_000) -> str:
@@ -534,9 +530,7 @@ class BrowserSession:
             params["text"] = text
         await self._send("Input.dispatchKeyEvent", params)
 
-    async def _authorize(
-        self, action: str, resource: str | None, details: dict[str, Any]
-    ) -> None:
+    async def _authorize(self, action: str, resource: str | None, details: dict[str, Any]) -> None:
         if self.authorizer is None:
             raise PolicyAuthorizationError("browser operation requires a policy authorizer")
         outcome = self.authorizer(

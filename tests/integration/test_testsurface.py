@@ -19,17 +19,23 @@ def surface() -> Iterator[str]:
         yield running.url
 
 
-def _request(url: str, path: str, method: str = "GET", payload: object | None = None) -> tuple[HTTPResponse, bytes]:
+def _request(
+    url: str, path: str, method: str = "GET", payload: object | None = None
+) -> tuple[HTTPResponse, bytes]:
     data = None
     headers = {}
     if payload is not None:
         data = json.dumps(payload).encode()
         headers["Content-Type"] = "application/json"
-    response = urlopen(Request(f"{url}{path}", data=data, headers=headers, method=method), timeout=2)
+    response = urlopen(
+        Request(f"{url}{path}", data=data, headers=headers, method=method), timeout=2
+    )
     return response, response.read()
 
 
-def _json_request(url: str, path: str, method: str = "GET", payload: object | None = None) -> dict[str, object]:
+def _json_request(
+    url: str, path: str, method: str = "GET", payload: object | None = None
+) -> dict[str, object]:
     response, body = _request(url, path, method, payload)
     assert response.status == 200
     assert response.headers["Cache-Control"] == "no-store"

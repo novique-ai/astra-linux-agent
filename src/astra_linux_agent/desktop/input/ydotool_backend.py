@@ -17,12 +17,38 @@ from ..wayland.keymap import keysym_for_name
 from .backend import InputBackend, InputCapabilities, InputError, MapperProvider, interpolate
 
 _BUTTONS = {"left": 0xC0, "right": 0xC1, "middle": 0xC2}  # ydotool click codes (down|up)
-_KEYSYM_TO_YDO = {"Control_L": "ctrl", "Shift_L": "shift", "Alt_L": "alt", "Super_L": "super", "Return": "enter", "Escape": "esc", "BackSpace": "backspace", "Tab": "tab", "space": "space", "Delete": "delete", "Up": "up", "Down": "down", "Left": "left", "Right": "right", "Home": "home", "End": "end", "Prior": "pageup", "Next": "pagedown"}
+_KEYSYM_TO_YDO = {
+    "Control_L": "ctrl",
+    "Shift_L": "shift",
+    "Alt_L": "alt",
+    "Super_L": "super",
+    "Return": "enter",
+    "Escape": "esc",
+    "BackSpace": "backspace",
+    "Tab": "tab",
+    "space": "space",
+    "Delete": "delete",
+    "Up": "up",
+    "Down": "down",
+    "Left": "left",
+    "Right": "right",
+    "Home": "home",
+    "End": "end",
+    "Prior": "pageup",
+    "Next": "pagedown",
+}
 
 
 class YdotoolBackend(InputBackend):
     name = "ydotool"
-    capabilities = InputCapabilities(pointer=True, keyboard=True, absolute_pointer=True, per_output_binding=False, unicode_text=False, privileged=True)
+    capabilities = InputCapabilities(
+        pointer=True,
+        keyboard=True,
+        absolute_pointer=True,
+        per_output_binding=False,
+        unicode_text=False,
+        privileged=True,
+    )
 
     def __init__(self, mapper_provider: MapperProvider, binary: str | None = None) -> None:
         super().__init__(mapper_provider)
@@ -32,7 +58,9 @@ class YdotoolBackend(InputBackend):
         self.binary: str = found
 
     async def _run(self, args: list[str]) -> None:
-        proc = await asyncio.create_subprocess_exec(self.binary, *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+        proc = await asyncio.create_subprocess_exec(
+            self.binary, *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
+        )
         _, err = await asyncio.wait_for(proc.communicate(), 10.0)
         if proc.returncode != 0:
             raise InputError(f"ydotool failed: {err.decode(errors='replace').strip()[:200]}")
@@ -63,7 +91,9 @@ class YdotoolBackend(InputBackend):
     async def release(self, *, button: str = "left") -> None:
         await self._run(["click", f"0x{(_BUTTONS[button.lower()] & 0x8F):X}"])
 
-    async def drag(self, path: Sequence[Point], *, button: str = "left", steps_per_segment: int = 8) -> None:
+    async def drag(
+        self, path: Sequence[Point], *, button: str = "left", steps_per_segment: int = 8
+    ) -> None:
         dense = interpolate(list(path), steps_per_segment)
         await self.press(dense[0], button=button)
         for pt in dense[1:]:

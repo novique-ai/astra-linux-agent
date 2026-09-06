@@ -31,7 +31,9 @@ def security_router(
     confirmer: RecordingConfirmer | None = None,
 ) -> tuple[CapabilityRouter, FakeInputBackend]:
     backend = FakeCompositorBackend(
-        windows=[make_window(app_id=app_id, title="terminal - bash" if app_id == "kitty" else "notes")]
+        windows=[
+            make_window(app_id=app_id, title="terminal - bash" if app_id == "kitty" else "notes")
+        ]
     )
     observer = DesktopObserver(backend, FakeCaptureBackend())
     input_backend = FakeInputBackend()
