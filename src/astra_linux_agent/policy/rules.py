@@ -266,6 +266,134 @@ decision = "ALLOW"
 reason = "clicks and typing inside the agent's own throwaway browser profile; consequential web actions are governed by the access stage and Codex's approval mode"
 
 [[rules]]
+id = "input.pointer"
+lane = "input"
+action = "input.click"
+level = "LOW"
+decision = "ALLOW"
+reason = "pointer actions are bounded by the access stage; what a click does inside an app cannot be classified from pixels"
+
+[[rules]]
+id = "input.pointer.double"
+lane = "input"
+action = "input.double_click"
+level = "LOW"
+decision = "ALLOW"
+reason = "see input.pointer"
+
+[[rules]]
+id = "input.pointer.move"
+lane = "input"
+action = "input.move"
+level = "LOW"
+decision = "ALLOW"
+reason = "hover only"
+
+[[rules]]
+id = "input.pointer.scroll"
+lane = "input"
+action = "input.scroll"
+level = "LOW"
+decision = "ALLOW"
+reason = "scrolling is reversible"
+
+[[rules]]
+id = "input.pointer.drag"
+lane = "input"
+action = "input.drag"
+level = "LOW"
+decision = "ALLOW"
+reason = "see input.pointer"
+
+[[rules]]
+id = "input.keyboard.type"
+lane = "input"
+action = "input.type"
+level = "LOW"
+decision = "ALLOW"
+reason = "text typed into a non-terminal window; terminal input is inferred to shell.run and judged there"
+
+[[rules]]
+id = "input.keyboard.keypress"
+lane = "input"
+action = "input.keypress"
+level = "LOW"
+decision = "ALLOW"
+reason = "key chords into a non-terminal window; terminal submission is inferred to shell.run"
+
+[[rules]]
+id = "desktop.observe"
+lane = "desktop"
+action = "desktop.observe*"
+level = "OBSERVE"
+decision = "ALLOW"
+reason = "structured state is observation"
+
+[[rules]]
+id = "desktop.focus_window"
+lane = "desktop"
+action = "desktop.focus_window"
+level = "LOW"
+decision = "ALLOW"
+reason = "window and workspace management is local and reversible; the access stage bounds it"
+
+[[rules]]
+id = "desktop.move_window"
+lane = "desktop"
+action = "desktop.move_window"
+level = "LOW"
+decision = "ALLOW"
+reason = "window and workspace management is local and reversible; the access stage bounds it"
+
+[[rules]]
+id = "desktop.resize_window"
+lane = "desktop"
+action = "desktop.resize_window"
+level = "LOW"
+decision = "ALLOW"
+reason = "window and workspace management is local and reversible; the access stage bounds it"
+
+[[rules]]
+id = "desktop.set_floating"
+lane = "desktop"
+action = "desktop.set_floating"
+level = "LOW"
+decision = "ALLOW"
+reason = "window and workspace management is local and reversible; the access stage bounds it"
+
+[[rules]]
+id = "desktop.switch_workspace"
+lane = "desktop"
+action = "desktop.switch_workspace"
+level = "LOW"
+decision = "ALLOW"
+reason = "window and workspace management is local and reversible; the access stage bounds it"
+
+[[rules]]
+id = "desktop.launch"
+lane = "desktop"
+action = "desktop.launch"
+level = "LOW"
+decision = "ALLOW"
+reason = "window and workspace management is local and reversible; the access stage bounds it"
+
+[[rules]]
+id = "desktop.wait_stable"
+lane = "desktop"
+action = "desktop.wait_stable"
+level = "LOW"
+decision = "ALLOW"
+reason = "window and workspace management is local and reversible; the access stage bounds it"
+
+[[rules]]
+id = "desktop.close-window"
+lane = "desktop"
+action = "desktop.close_window"
+level = "LOCAL"
+decision = "ALLOW"
+reason = "graceful close requests let the app prompt for unsaved work; bounded by the access stage"
+
+[[rules]]
 id = "default"
 lane = "*"
 action = "*"
