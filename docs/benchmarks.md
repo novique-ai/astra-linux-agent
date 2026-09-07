@@ -42,6 +42,9 @@ Earlier in the same session, on the 2560×1600 @ 1.6 panel and a 1280×800 headl
 | saved PNG + `view_image` fallback | correct, with pixel-accurate coordinates |
 | simulated GUI: screenshot → click at the reported centre → screenshot | clicked (70,150) — exact centre; state change confirmed |
 | real desktop, stage `observe`: `desktop_state` + `computer_screenshot` | window count, focused app/title and scene description all correct |
+| browser lane (headless Chromium, CDP): navigate, snapshot, type, 3× click, toggle, read | server-side state confirmed: `click_count 3`, text typed, toggle on — 9 audited calls |
+| stage `headless`, real Chromium app window on the isolated output: launch → screenshot → click button → click field → type → verify → close | `click_count 1`, `text_input "astra was here"`, window closed — 6 `computer_*` calls, ≈34 k tokens |
+| deterministic `computer_click(840,233)` through the router on that window | mapped to logical (4280,233), 259 ms, counter incremented |
 | tokens per single-tool turn (`codex exec`, with the IDE's own hooks) | ≈ 12–16 k |
 
 Pointer placement was 17/20 and 35/40 exact before the sub-pixel targeting fix (the compositor

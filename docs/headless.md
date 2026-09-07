@@ -125,3 +125,13 @@ output has a non-zero or negative origin.
 The agent retries mode application while an output is coming up, but persistent external profile
 management wins. On clean shutdown it removes the configured virtual output. A crash may leave an
 output behind; remove it with the command above before retrying.
+
+## Floating windows from the user's desktop can land on the agent output
+
+When a new output becomes the rightmost one, Hyprland clamps floating windows whose
+position lies outside the layout onto it. A floating terminal from the user's desktop can
+therefore appear on top of the agent's windows and receive the agent's clicks (observed with
+a floating `btop` window during 0.1.0 testing). Symptoms: `computer_click` reports the click
+landed in an unexpected `app_id`. Remedies: place the headless output at a far-away position
+(`display.headless` position is chosen right of the layout by default), move the stray window
+back with `desktop_move_window`, or close it. `desktop_state` shows which window is where.
