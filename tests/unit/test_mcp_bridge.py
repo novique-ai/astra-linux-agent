@@ -137,19 +137,22 @@ async def test_elicitation_confirmation_returns_false_without_context(tmp_path: 
 
 @pytest.mark.asyncio
 async def test_elicitation_forwards_to_call_context(tmp_path: Path) -> None:
-    provider, _, _, input_backend = make_provider(
+    provider, router, _, input_backend = make_provider(
         tmp_path, policy_confirmer=ElicitationConfirmation()
     )
+    # A terminal is focused: typed text is inferred to a shell command, and an
+    # unknown command is CONFIRM by default -> elicitation reaches the human.
+    router.backend.window_state = [make_window(app_id="kitty", title="~", focused=True)]
     ctx, ctx_confirmer = call_context(True)
 
-    output = await provider.call_tool("computer_type", {"text": "hello"}, ctx)
+    output = await provider.call_tool("computer_type", {"text": "frobnicate --now\n"}, ctx)
 
     assert not output.is_error
-    assert input_backend.calls[0] == ("type", "hello")
+    assert input_backend.calls[0] == ("type", "frobnicate --now\n")
     assert len(ctx_confirmer.context_calls) == 1
     title, message, default = ctx_confirmer.context_calls[0]
-    assert title.startswith("astra-linux-agent: allow input.type")
-    assert "rule=default" in message
+    assert title.startswith("astra-linux-agent: allow shell.run")
+    assert "rule=shell.unknown" in message
     assert default is False
 
 
