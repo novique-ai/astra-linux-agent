@@ -45,3 +45,6 @@ the browser window. Do not implement Playwright or CDP pipe mode in version 0.1.
 - **Visual control only:** retained as a fallback, but rejected as the only interface because
   semantic operations are more deterministic and compact.
 - **CDP pipe mode:** deferred beyond version 0.1.
+
+Note (0.1.0): when `[browser] enabled = true`, the browser process starts together with the MCP server
+(policy rule `browser.launch`, LOW/ALLOW); lazy start on first `browser_*` call is a planned refinement.

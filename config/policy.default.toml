@@ -209,6 +209,46 @@ decision = "CONFIRM"
 reason = "unknown shell commands are never silently allowed"
 
 [[rules]]
+id = "browser.launch"
+lane = "process"
+action = "browser.launch"
+level = "LOW"
+decision = "ALLOW"
+reason = "launching the agent's own loopback-only browser with a throwaway profile is local and reversible"
+
+[[rules]]
+id = "browser.connect"
+lane = "network"
+action = "browser.connect"
+level = "LOW"
+decision = "ALLOW"
+reason = "connecting to the agent's own loopback CDP endpoint"
+
+[[rules]]
+id = "browser.read"
+lane = "browser"
+action = "browser.read"
+level = "OBSERVE"
+decision = "ALLOW"
+reason = "reading page content is observation"
+
+[[rules]]
+id = "browser.navigate"
+lane = "browser"
+action = "browser.navigate"
+level = "LOW"
+decision = "ALLOW"
+reason = "navigation inside the agent's own browser profile is low consequence"
+
+[[rules]]
+id = "browser.interact"
+lane = "browser"
+action = "browser.*"
+level = "LOCAL"
+decision = "ALLOW"
+reason = "clicks and typing inside the agent's own throwaway browser profile; consequential web actions are governed by the access stage and Codex's approval mode"
+
+[[rules]]
 id = "default"
 lane = "*"
 action = "*"
