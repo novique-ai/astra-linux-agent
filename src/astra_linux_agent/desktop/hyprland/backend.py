@@ -152,12 +152,18 @@ class HyprlandBackend(CompositorBackend):
             out.append(mon)
         return out
 
+    async def _monitor_names(self) -> dict[int, str]:
+        raw = await self.ipc.request_json("monitors all")
+        return {int(m["id"]): str(m["name"]) for m in raw if "id" in m and "name" in m}
+
     async def windows(self) -> list[Window]:
-        raw, active = await asyncio.gather(
-            self.ipc.request_json("clients"), self.ipc.request_json("activewindow")
+        raw, active, names = await asyncio.gather(
+            self.ipc.request_json("clients"),
+            self.ipc.request_json("activewindow"),
+            self._monitor_names(),
         )
         focused = active.get("address") if isinstance(active, dict) else None
-        wins = [window_from_json(c, focused_address=focused) for c in raw]
+        wins = [window_from_json(c, focused_address=focused, monitor_names=names) for c in raw]
         self._handles = {w.handle: w.native_address for w in wins}
         wins.sort(key=lambda w: (w.focus_order if w.focus_order >= 0 else 10**6, w.handle))
         return wins
@@ -167,10 +173,12 @@ class HyprlandBackend(CompositorBackend):
         return sorted((workspace_from_json(w) for w in raw), key=lambda w: w.workspace_id)
 
     async def active_window(self) -> Window | None:
-        raw = await self.ipc.request_json("activewindow")
+        raw, names = await asyncio.gather(
+            self.ipc.request_json("activewindow"), self._monitor_names()
+        )
         if not isinstance(raw, dict) or not raw.get("address"):
             return None
-        w = window_from_json(raw, focused_address=raw.get("address"))
+        w = window_from_json(raw, focused_address=raw.get("address"), monitor_names=names)
         self._handles[w.handle] = w.native_address
         return w
 

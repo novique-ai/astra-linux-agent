@@ -51,11 +51,22 @@ def monitor_from_json(m: dict[str, Any]) -> Monitor:
     )
 
 
-def window_from_json(c: dict[str, Any], *, focused_address: str | None = None) -> Window:
+def window_from_json(
+    c: dict[str, Any],
+    *,
+    focused_address: str | None = None,
+    monitor_names: dict[int, str] | None = None,
+) -> Window:
     at = c.get("at") or [0, 0]
     size = c.get("size") or [0, 0]
     ws = c.get("workspace") or {}
     addr = str(c.get("address", ""))
+    # Hyprland reports the monitor *id* here; the model-facing field is the name.
+    mon_raw = c.get("monitor")
+    if isinstance(mon_raw, int) and monitor_names is not None:
+        monitor_name = monitor_names.get(mon_raw, str(mon_raw))
+    else:
+        monitor_name = str(mon_raw if mon_raw is not None else "")
     return Window(
         handle=window_handle(c),
         title=str(c.get("title", "")),
@@ -63,7 +74,7 @@ def window_from_json(c: dict[str, Any], *, focused_address: str | None = None) -
         rect=Rect(float(at[0]), float(at[1]), float(size[0]), float(size[1])),
         workspace_id=int(ws.get("id", 0)),
         workspace_name=str(ws.get("name", "")),
-        monitor_name=str(c.get("monitor", "")),
+        monitor_name=monitor_name,
         pid=int(c.get("pid", 0)),
         mapped=bool(c.get("mapped", True)),
         hidden=bool(c.get("hidden", False)),
