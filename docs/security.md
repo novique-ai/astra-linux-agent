@@ -101,3 +101,23 @@ interaction with physical outputs but does not create an OS security domain.
 
 Version 0.1 has no KDE, GNOME, or X11 backend and no elicitation UI beyond Codex's. Review the
 configured policy and the effective desktop environment before widening beyond Stage A.
+
+## Emergency-stop key binding (optional)
+
+Bind the stop file to a key so a human can halt the agent without reaching a terminal. Pick a chord
+that is free in your configuration (`hyprctl binds` lists the ones in use). Hyprland with the Lua
+config:
+
+```lua
+hl.bind("SUPER + SHIFT + ESCAPE", "Emergency-stop astra-linux-agent",
+  hl.dsp.exec_cmd("astra-agent stop --reason keybind"))
+```
+
+Classic `hyprland.conf`:
+
+```
+bind = SUPER SHIFT, Escape, exec, astra-agent stop --reason keybind
+```
+
+`astra-agent resume` clears the stop and any human-takeover flag. The stop file itself is
+`$XDG_RUNTIME_DIR/astra-linux-agent/STOP`; `touch`ing it from any script has the same effect.

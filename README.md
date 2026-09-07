@@ -98,8 +98,8 @@ and Codex CLI ≥ 0.153 signed in with ChatGPT. No root, no `/dev/uinput`, no da
 # 1. Codex, signed in with your ChatGPT account
 codex login            # choose "Sign in with ChatGPT"
 
-# 2. astra-linux-agent
-uv tool install astra-linux-agent        # or: pipx install astra-linux-agent
+# 2. astra-linux-agent (from source until the first PyPI release)
+uv tool install git+https://github.com/novique-ai/astra-linux-agent   # or: pipx install git+https://github.com/novique-ai/astra-linux-agent
 astra-agent doctor                       # checks compositor, grim, Wayland protocols, Codex auth
 astra-agent config init                  # writes ~/.config/astra-linux-agent/config.toml (observe-only)
 
