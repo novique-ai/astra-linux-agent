@@ -497,13 +497,34 @@ class CapabilityRouter:
         ev = await exp.wait(8.0) if exp else None
         await self._settle()
         new = [w for w in await self.backend.windows() if w.handle not in before]
+        moved: list[str] = []
+        target = int(ws) if ws is not None and str(ws).isdigit() else None
+        if target is not None:
+            # exec rules bind to the spawned PID; apps that fork (Chromium, Electron)
+            # can land elsewhere. Put every new window where the scope says it belongs.
+            for w in new:
+                if w.workspace_id != target:
+                    with contextlib.suppress(Exception):
+                        await self.backend.move_window_to_workspace(w.handle, target)
+                        moved.append(w.handle)
+            if moved:
+                await self._settle()
+                new = [w for w in await self.backend.windows() if w.handle not in before]
         return {
             "ok": True,
             "launched": command,
             "workspace": ws,
             "new_windows": [
-                {"handle": w.handle, "app_id": w.app_id, "title": w.title} for w in new
+                {
+                    "handle": w.handle,
+                    "app_id": w.app_id,
+                    "title": w.title,
+                    "workspace": w.workspace_id,
+                    "monitor": w.monitor_name,
+                }
+                for w in new
             ],
+            "moved_to_workspace": moved,
             "event_confirmed": bool(ev),
         }
 
