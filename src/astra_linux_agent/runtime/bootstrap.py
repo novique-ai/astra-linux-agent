@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 import os
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -184,21 +186,52 @@ def make_policy(
 async def ensure_headless(
     cfg: AgentConfig, backend: CompositorBackend, notes: list[str]
 ) -> Monitor | None:
+    """Create the agent's virtual output and prove it survives.
+
+    Monitor-profile daemons (hyprmoncfg, kanshi, …) react to hot-plug by
+    re-applying a saved layout, which disables an output they do not know.
+    A running daemon process is not proof of that (``hyprmoncfg unmanage``
+    leaves the process alive), so we test empirically: create the output,
+    watch for ``settle_s``, re-enable once if it was disabled, and refuse only
+    if it is disabled again.
+    """
     h = cfg.display.headless
     if not h.enabled:
         return None
-    for daemon in ("hyprmoncfgd", "kanshi", "shikane", "wdisplays"):
-        if _process_running(daemon) and not h.allow_monitor_daemon:
-            raise BootstrapError(
-                f"monitor-profile daemon '{daemon}' is running; it will disable the headless output within seconds. "
-                "Stop it (e.g. `hyprmoncfg unmanage`) or set display.headless.allow_monitor_daemon = true to proceed anyway."
-            )
     existing = {m.name: m for m in await backend.monitors()}
     if h.name in existing and not existing[h.name].disabled:
         notes.append(f"reusing existing output {h.name}")
         return existing[h.name]
     mon = await backend.create_virtual_output(h.name, h.width, h.height, scale=h.scale)
     notes.append(f"created headless output {mon.name} {mon.logical}")
+    if h.allow_monitor_daemon:
+        return mon
+    settle_s = 3.0
+    for attempt in range(2):
+        disabled_at: float | None = None
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < settle_s:
+            await asyncio.sleep(0.25)
+            state = {m.name: m for m in await backend.monitors(include_disabled=True)}
+            cur = state.get(h.name)
+            if cur is None or cur.disabled:
+                disabled_at = time.monotonic() - t0
+                break
+        if disabled_at is None:
+            return mon
+        daemon = next(
+            (d for d in ("hyprmoncfgd", "kanshi", "shikane", "wdisplays") if _process_running(d)),
+            "a monitor-profile daemon",
+        )
+        if attempt == 0:
+            notes.append(f"{daemon} disabled {h.name} after {disabled_at:.1f}s; re-enabling once")
+            mon = await backend.create_virtual_output(h.name, h.width, h.height, scale=h.scale)
+            continue
+        raise BootstrapError(
+            f"{daemon} keeps disabling the headless output {h.name!r} (after {disabled_at:.1f}s). "
+            "Pause it for headless mode (e.g. `hyprmoncfg unmanage`, `hyprmoncfg manage` afterwards), "
+            "add the output to its profile, or set display.headless.allow_monitor_daemon = true."
+        )
     return mon
 
 
